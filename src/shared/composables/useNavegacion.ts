@@ -36,7 +36,7 @@ export function useNavegacion(props: { autenticado: boolean; esConductor: boolea
             texto: 'Publicar',
             icono: CirclePlus,
             destino: { name: 'publicar-1' },
-            rutas: ['publicar-1', 'publicar-2', 'borradores', 'viaje-editar'],
+            rutas: ['publicar-1', 'publicar-2', 'viaje-editar'],
             activoPin: true,
           },
         ]

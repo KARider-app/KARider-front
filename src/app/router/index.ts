@@ -47,12 +47,6 @@ const router = createRouter({
       component: () => import('@/features/viajes/ui/views/PublicarRutaPaso2View.vue'),
     },
     {
-      path: '/publicar/borradores',
-      name: 'borradores',
-      meta: { requiereSesion: true, soloConductor: true },
-      component: () => import('@/features/viajes/ui/views/MisBorradoresView.vue'),
-    },
-    {
       path: '/viajes',
       name: 'buscar',
       meta: { requiereSesion: true },

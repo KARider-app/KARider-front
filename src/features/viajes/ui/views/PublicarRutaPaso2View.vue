@@ -63,9 +63,6 @@ const { valores, errores, errorGeneral, enviando, enviar, validarCampo } = useFo
 // Conserva el error relacionado con los datos del paso 1, si existe.
 const errorPaso1 = ref<ApiError | null>(null)
 
-// Indica si la acción actual consiste en publicar o guardar un borrador.
-const accion = ref<'publicar' | 'borrador' | null>(null)
-
 // Obtiene los mensajes individuales que devuelve el error de la API.
 const mensajesPaso1 = computed(() => {
   const e = errorPaso1.value
@@ -92,33 +89,23 @@ onMounted(() => {
   if (!store.vehiculosCargados) void store.cargarVehiculos()
 })
 
-// Gestiona el envío para publicar el viaje o guardarlo como borrador.
-function guardar(publicar: boolean) {
+// Gestiona el envío para publicar el viaje.
+function guardar() {
   // Limpia los errores anteriores antes de realizar una nueva acción.
   errorPaso1.value = null
-
-  // Registra la acción seleccionada para controlar la interfaz.
-  accion.value = publicar ? 'publicar' : 'borrador'
 
   // Valida el formulario y ejecuta la operación correspondiente.
   return enviar(
     async (datos) => {
-      // Envía los datos al store para guardar o publicar el viaje.
-      const viaje = await store.enviar(datos, publicar)
+      // Envía los datos al store para publicar el viaje.
+      const viaje = await store.enviar(datos)
 
-      // Redirige a la pantalla correspondiente según el resultado.
-      await (publicar
-        ? // Si se publicó, abre el detalle del viaje.
-          router.push({
-            name: 'viaje',
-            params: { id: viaje.id },
-            query: { publicado: '1' },
-          })
-        : // Si se guardó como borrador, abre la lista de borradores.
-          router.push({
-            name: 'borradores',
-            query: { guardado: '1' },
-          }))
+      // Abre el detalle del viaje recién publicado.
+      await router.push({
+        name: 'viaje',
+        params: { id: viaje.id },
+        query: { publicado: '1' },
+      })
     },
     {
       // Intercepta los errores para identificar si corresponden al paso 1.
@@ -157,7 +144,7 @@ function guardar(publicar: boolean) {
     <form
       class="p-5 space-y-4 flex-1 md:px-8 md:py-8 md:max-w-[76rem] md:mx-auto md:w-full md:grid md:grid-cols-2 md:gap-6 md:space-y-0 md:items-start md:content-start"
       novalidate
-      @submit.prevent="guardar(true)"
+      @submit.prevent="guardar"
     >
       <!-- Calcula el aporte usando el gasto total y los asientos disponibles. -->
       <CalculadoraAporte
@@ -264,27 +251,12 @@ function guardar(publicar: boolean) {
           type="submit"
           bloque
           class="!font-bold"
-          :cargando="enviando && accion === 'publicar'"
+          :cargando="enviando"
           :disabled="enviando"
         >
-          <Check v-if="!(enviando && accion === 'publicar')" class="w-4 h-4" aria-hidden="true" />
+          <Check v-if="!enviando" class="w-4 h-4" aria-hidden="true" />
           <span>Publicar Ruta en Campus UTTT</span>
         </BaseButton>
-
-        <!-- Permite guardar los datos sin publicar todavía el viaje. -->
-        <button
-          type="button"
-          class="w-full py-2 rounded-xl text-xs font-semibold text-[#4B5563] hover:text-[#1D2D44] disabled:opacity-55 flex items-center justify-center gap-2"
-          :disabled="enviando"
-          @click="guardar(false)"
-        >
-          <span
-            v-if="enviando && accion === 'borrador'"
-            class="w-3.5 h-3.5 border-2 border-current border-r-transparent rounded-full animate-spin"
-            aria-hidden="true"
-          />
-          Cancelar y Guardar Borrador
-        </button>
 
         <!-- Enlace para regresar al primer paso sin enviar el formulario. -->
         <RouterLink
