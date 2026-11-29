@@ -32,12 +32,9 @@ describe('InicioView', () => {
     expect(texto).toContain('Pasajero')
   })
 
-  it('el conductor también puede publicar y ver sus borradores', async () => {
+  it('el conductor también puede publicar rutas', async () => {
     const { wrapper } = await abrir('Conductor')
-    const texto = wrapper.text()
-    expect(texto).toContain('Publicar Ruta')
-    expect(texto).toContain('Mis Borradores')
-    expect(wrapper.find('a[href="/publicar/borradores"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('Publicar Ruta')
   })
 
   it('HU-17: el conductor cambia a modo pasajero desde el indicador de modo', async () => {

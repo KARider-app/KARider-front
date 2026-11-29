@@ -6,7 +6,6 @@ import {
   ArrowRight,
   Car,
   CirclePlus,
-  FileText,
   Fuel,
   Leaf,
   LogIn,
@@ -53,14 +52,6 @@ const acciones = computed<Accion[]>(() => [
           destino: { name: 'publicar-1' },
           icono: CirclePlus,
           color: 'text-[#3E5C76]',
-          hover: 'hover:border-[#3E5C76]',
-        },
-        {
-          titulo: 'Mis Borradores',
-          descripcion: 'Retomar publicaciones',
-          destino: { name: 'borradores' },
-          icono: FileText,
-          color: 'text-[#1D2D44]',
           hover: 'hover:border-[#3E5C76]',
         },
       ]

@@ -10,7 +10,6 @@ import {
   viajeResumen,
 } from '@/__tests__/apoyo/montaje'
 import BuscarViajesView from '../BuscarViajesView.vue'
-import MisBorradoresView from '../MisBorradoresView.vue'
 import PublicarRutaPaso1View from '../PublicarRutaPaso1View.vue'
 
 const punto2 = { ...punto, id: 2, nombre: 'Edificio B (IDGS)' }
@@ -159,32 +158,6 @@ describe('BuscarViajesView (HU-06)', () => {
     ])
     const { wrapper } = await abrir()
     expect(wrapper.find('[role="alert"]').exists()).toBe(true)
-  })
-})
-
-describe('MisBorradoresView', () => {
-  const abrir = (ruta = '/publicar/borradores') =>
-    montar(MisBorradoresView, { ruta, nombre: 'borradores', rol: 'Conductor' })
-
-  it('lista los borradores y confirma el guardado', async () => {
-    instalarApiFalsa([['/viajes/publicados', pagina([viajeResumen('b1', { estado: 'Borrador' })])]])
-    const { wrapper } = await abrir('/publicar/borradores?guardado=1')
-    const texto = wrapper.text()
-    expect(texto).toContain('Tu viaje se guardó como borrador.')
-    expect(texto).toContain('Pachuca de Soto (Plaza Galerías)')
-    expect(texto).toContain('3 asientos ofrecidos')
-    expect(wrapper.find('a[href="/viajes/b1"]').exists()).toBe(true)
-  })
-
-  it('muestra el estado vacío y el error', async () => {
-    instalarApiFalsa([['/viajes/publicados', pagina([])]])
-    const vacio = await abrir()
-    expect(vacio.wrapper.text()).toContain('No tienes borradores guardados')
-    vi.restoreAllMocks()
-
-    instalarApiFalsa([['/viajes/publicados', errorApi(500, 'ERROR_SERVIDOR')]])
-    const conError = await abrir()
-    expect(conError.wrapper.find('[role="alert"]').exists()).toBe(true)
   })
 })
 
