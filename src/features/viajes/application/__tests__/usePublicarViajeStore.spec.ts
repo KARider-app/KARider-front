@@ -42,7 +42,7 @@ describe('usePublicarViajeStore (HU-22)', () => {
   it('envía a la API las coordenadas del lugar elegido en el mapa', async () => {
     const store = llenarPaso1({ destinoLatitud: 20.0539, destinoLongitud: -99.3412 })
 
-    await store.enviar({ gastoTotal: 150, notas: '', vehiculoId: 'veh1' }, true)
+    await store.enviar({ gastoTotal: 150, notas: '', vehiculoId: 'veh1' })
 
     expect(publicar).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -59,10 +59,10 @@ describe('usePublicarViajeStore (HU-22)', () => {
   it('sin lugar elegido envía null y la API ubica el texto', async () => {
     const store = llenarPaso1({ destinoLatitud: null, destinoLongitud: null })
 
-    await store.enviar({ gastoTotal: 150, notas: '', vehiculoId: '' }, false)
+    await store.enviar({ gastoTotal: 150, notas: '', vehiculoId: '' })
 
     expect(publicar).toHaveBeenCalledWith(
-      expect.objectContaining({ destinoLatitud: null, destinoLongitud: null, publicar: false }),
+      expect.objectContaining({ destinoLatitud: null, destinoLongitud: null, publicar: true }),
     )
   })
 

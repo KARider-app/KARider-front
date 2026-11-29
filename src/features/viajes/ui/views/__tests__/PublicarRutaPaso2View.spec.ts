@@ -44,7 +44,6 @@ describe('PublicarRutaPaso2View: selección accesible del vehículo', () => {
         { path: '/publicar', name: 'publicar-1', component: Vacia },
         { path: '/publicar/paso-2', name: 'publicar-2', component: PublicarRutaPaso2View },
         { path: '/viajes/:id', name: 'viaje', component: Vacia },
-        { path: '/borradores', name: 'borradores', component: Vacia },
       ],
     })
     await router.push('/publicar/paso-2')

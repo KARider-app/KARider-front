@@ -78,8 +78,8 @@ export const usePublicarViajeStore = defineStore('publicarViaje', () => {
     }
   }
 
-  /** HU-05: publica (`publicar: true`) o guarda como borrador (`false`). */
-  async function enviar(paso2: Paso2, publicar: boolean): Promise<ViajeDetalle> {
+  /** El viaje siempre se publica de inmediato (ya no existe la opción de guardarlo como borrador). */
+  async function enviar(paso2: Paso2): Promise<ViajeDetalle> {
     const paso1 = paso1Esquema.parse(borrador.value)
     const viaje = await viajesApi.publicar({
       vehiculoId: paso2.vehiculoId || undefined,
@@ -92,7 +92,7 @@ export const usePublicarViajeStore = defineStore('publicarViaje', () => {
       gastoTotal: paso2.gastoTotal,
       notas: paso2.notas || undefined,
       paradas: paso1.paradas,
-      publicar,
+      publicar: true,
     })
     reiniciar()
     return viaje
