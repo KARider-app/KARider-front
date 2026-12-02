@@ -2,7 +2,8 @@
 # Requisitos (ver README › Calidad de código):
 #   - Secret del repositorio SONAR_TOKEN (generado en sonarcloud.io › My Account › Security).
 #   - "Automatic Analysis" desactivado en SonarQube Cloud (Administration › Analysis Method).
-#   - La organización y la clave del proyecto están en sonar-project.properties.
+#   - Opcionales: variables SONAR_ORGANIZATION y SONAR_PROJECT_KEY si difieren de los valores por
+#     defecto en sonar-project.properties (igual que en KARider-back).
 name: Calidad de código (SonarQube Cloud)
 
 on:
@@ -27,6 +28,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      SONAR_ORG: ${{ vars.SONAR_ORGANIZATION || 'karider-app' }}
+      SONAR_PROJECT: ${{ vars.SONAR_PROJECT_KEY || 'KARider-app_KARider-front' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -54,4 +57,9 @@ jobs:
       - name: Análisis SonarQube Cloud
         if: env.SONAR_TOKEN != ''
         uses: SonarSource/sonarqube-scan-action@2f77a1ec69fb1d595b06f35ab27e97605bdef703 # v5.3.2
-        # La organización y la clave del proyecto se leen de sonar-project.properties.
+        with:
+          # Sobrescribe la organización/clave de sonar-project.properties con las variables del
+          # repositorio, igual que en KARider-back.
+          args: >
+            -Dsonar.organization=${{ env.SONAR_ORG }}
+            -Dsonar.projectKey=${{ env.SONAR_PROJECT }}
