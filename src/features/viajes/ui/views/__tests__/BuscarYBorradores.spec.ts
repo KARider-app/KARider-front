@@ -130,6 +130,12 @@ describe('BuscarViajesView (HU-06)', () => {
       expect(wrapper.text()).toContain('Tula de Allende')
       expect(wrapper.text()).toContain('Se publicó 1 viaje nuevo.')
       expect(wrapper.text()).toContain('2 disponibles')
+
+      publicados = [viajeResumen('v4'), viajeResumen('v3'), ...publicados]
+      vi.advanceTimersByTime(20_000)
+      await flushPromises()
+
+      expect(wrapper.text()).toContain('Se publicaron 2 viajes nuevos.')
     } finally {
       vi.useRealTimers()
     }
@@ -159,6 +165,22 @@ describe('BuscarViajesView (HU-06)', () => {
     ])
     const { wrapper } = await abrir()
     expect(wrapper.find('[role="alert"]').exists()).toBe(true)
+  })
+
+  it('sin resultados, quien no tiene vehículo va a su perfil para registrarlo', async () => {
+    instalarApiFalsa([
+      ['/catalogos/puntos-encuentro', [punto]],
+      ['/viajes', pagina([])],
+    ])
+    const { wrapper, router } = await abrir('Pasajero')
+
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Quiero ser conductor')!
+      .trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.name).toBe('perfil')
   })
 })
 

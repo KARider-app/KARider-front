@@ -286,4 +286,22 @@ describe('PublicarRutaPaso2View', () => {
     expect(wrapper.text()).toContain('Intenta de nuevo.')
     expect(wrapper.text()).not.toContain('Corregir ruta y horario')
   })
+
+  it('marca las notas cuando la API las rechaza', async () => {
+    const store = completarPaso1()
+    store.vehiculosCargados = true
+    store.enviar = vi
+      .fn<typeof store.enviar>()
+      .mockRejectedValue(
+        new ApiError(400, 'VALIDACION_FALLIDA', 'Inválido.', { notas: ['Notas muy largas.'] }),
+      )
+    const { wrapper } = await montar()
+    await wrapper.get('input[inputmode="decimal"], input[type="number"]').setValue('150')
+
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.get('textarea').classes()).toContain('border-red-300')
+    expect(wrapper.text()).toContain('Notas muy largas.')
+  })
 })

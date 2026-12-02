@@ -29,4 +29,9 @@ describe('SelectorAsientos', () => {
     expect(wrapper.text()).toContain('Entre 1 y 4')
     expect(wrapper.text()).not.toContain('admite hasta')
   })
+
+  it('con un vehículo para una persona lo dice en singular', () => {
+    const wrapper = mount(SelectorAsientos, { props: { capacidad: 1, modelValue: 1 } })
+    expect(wrapper.text()).toContain('Tu vehículo admite hasta 1 pasajero.')
+  })
 })

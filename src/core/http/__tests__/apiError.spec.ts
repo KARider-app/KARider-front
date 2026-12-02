@@ -31,4 +31,14 @@ describe('aApiError', () => {
     expect(error.code).toBe('LIMITE_SOLICITUDES_EXCEDIDO')
     expect(error.retryAfter).toBe(30)
   })
+
+  it('una respuesta de error sin cuerpo (p. ej. del proxy) tiene un código y mensaje genéricos', () => {
+    const e = aApiError({ response: { status: 502, data: undefined, headers: {} } } as never)
+    expect(e).toMatchObject({
+      status: 502,
+      code: 'ERROR_HTTP',
+      detail: 'Ocurrió un error inesperado.',
+      errors: {},
+    })
+  })
 })

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { instalarNavegadorConPush } from '@/__tests__/apoyo/navegadorPush'
 import {
@@ -14,6 +14,7 @@ import {
   vehiculo,
   type MapaApi,
 } from '@/__tests__/apoyo/montaje'
+import { apiClient } from '@/core/http/apiClient'
 import PerfilView from '../PerfilView.vue'
 
 const base = (extra: MapaApi = []): MapaApi => [
@@ -54,6 +55,28 @@ describe('PerfilView (P13-P15)', () => {
     expect(texto).toContain('Como pasajero')
     expect(texto).toContain('Como conductor')
     expect(texto).toContain('Aporte de combustible liquidado')
+  })
+
+  it('con foto de perfil, muestra la imagen en vez de las iniciales', async () => {
+    instalarApiFalsa(
+      base([['/perfil', { ...perfil('Conductor'), fotoUrl: 'https://cdn.example.com/foto.jpg' }]]),
+    )
+    const { wrapper } = await abrir()
+    const img = wrapper.find('header img')
+    expect(img.exists()).toBe(true)
+    expect(img.attributes('src')).toBe('https://cdn.example.com/foto.jpg')
+  })
+
+  it('con el correo sin verificar, no muestra la insignia UTTT Verificado', async () => {
+    instalarApiFalsa(base([['/perfil', { ...perfil('Conductor'), correoVerificado: false }]]))
+    const { wrapper } = await abrir()
+    expect(wrapper.get('header').text()).not.toContain('UTTT Verificado')
+  })
+
+  it('sin nombre completo, no revienta al calcular las iniciales', async () => {
+    instalarApiFalsa(base([['/perfil', { ...perfil('Conductor'), nombreCompleto: '' }]]))
+    const { wrapper } = await abrir()
+    expect(wrapper.find('header').exists()).toBe(true)
   })
 
   it('HU-17: un conductor en modo pasajero ve «Pasajero» en la cabecera, no «Conductor»', async () => {
@@ -167,6 +190,27 @@ describe('PerfilView (P13-P15)', () => {
     expect(tarjetas[3]!.text()).toContain('Con: Sin pasajeros')
   })
 
+  it('HU-10: un conductor con varios pasajeros y sin nombres los cuenta en plural', async () => {
+    instalarApiFalsa(
+      base([
+        [
+          '/perfil/historial',
+          pagina([{ ...historial[1], viajeId: 'x5', nombresPasajeros: undefined, pasajeros: 3 }]),
+        ],
+      ]),
+    )
+    const { wrapper } = await abrir()
+    expect(wrapper.get('li').text()).toContain('Con: 3 pasajeros')
+  })
+
+  it('HU-10: un viaje como pasajero sin compañero asignado no muestra el bloque "Con:"', async () => {
+    instalarApiFalsa(
+      base([['/perfil/historial', pagina([{ ...historial[0], viajeId: 'x6', companero: null }])]]),
+    )
+    const { wrapper } = await abrir()
+    expect(wrapper.get('li').text()).not.toContain('Con:')
+  })
+
   it('HU-10 criterio 4: el conductor puede evaluar a cada pasajero pendiente', async () => {
     const dos = [
       { ...pendientes[0], viajeId: 'h2', evaluadoId: 'p1', evaluadoNombre: 'Marco Morales S.' },
@@ -189,6 +233,23 @@ describe('PerfilView (P13-P15)', () => {
     expect(texto).toContain('Basado en 24 evaluaciones mutuas verificadas')
     expect(texto).toContain('Puntual × 12')
     expect(texto).toContain('"Muy puntual."')
+  })
+
+  it('una reseña sin comentario no muestra la cita en comillas', async () => {
+    instalarApiFalsa(
+      base([
+        [
+          '/perfil/calificaciones',
+          {
+            ...reputacion,
+            resenas: pagina([{ ...reputacion.resenas.items[0], comentario: null, etiquetas: [] }]),
+          },
+        ],
+      ]),
+    )
+    const { wrapper } = await abrir()
+    await pestana(wrapper, 'Calificación Mutua')
+    expect(wrapper.text()).not.toContain('"')
   })
 
   it('avisa cuando aún no hay reseñas', async () => {
@@ -239,6 +300,40 @@ describe('PerfilView (P13-P15)', () => {
     await flushPromises()
 
     expect(obtenerPerfil).toHaveBeenCalledTimes(2)
+  })
+
+  it('HU-17: si ya estaba en «Credenciales UTTT», vuelve a cargarlas tras registrar su vehículo', async () => {
+    const obtenerCredenciales = vi.fn<() => ReturnType<typeof credenciales>>(() => credenciales())
+    instalarApiFalsa([
+      ['/perfil', () => perfil('Pasajero')],
+      ['/perfil/historial', pagina(historial)],
+      ['/perfil/calificaciones', reputacion],
+      ['/calificaciones/pendientes', pendientes],
+      ['/perfil/credenciales', obtenerCredenciales],
+      ['/vehiculos', vehiculo],
+    ])
+    const { wrapper } = await montar(PerfilView, {
+      ruta: '/perfil',
+      nombre: 'perfil',
+      rol: 'Pasajero',
+    })
+    await pestana(wrapper, 'Credenciales UTTT')
+    expect(obtenerCredenciales).toHaveBeenCalledTimes(1)
+
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Quiero ser conductor')!
+      .trigger('click')
+    const inputs = wrapper.findAll('input')
+    await inputs[0]!.setValue('Nissan Versa')
+    await inputs[1]!.setValue('HNX421BCD')
+    await inputs[2]!.setValue('Gris')
+    await inputs[3]!.setValue('2020')
+    await wrapper.get('select').setValue('3')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(obtenerCredenciales).toHaveBeenCalledTimes(2)
   })
 
   describe('HU-12 · Credenciales UTTT', () => {
@@ -487,6 +582,82 @@ describe('PerfilView (P13-P15)', () => {
       await flushPromises()
 
       expect(wrapper.find('[role="alert"]').exists()).toBe(true)
+    })
+  })
+
+  it('no envía la calificación si no se eligió ninguna estrella', async () => {
+    const calificar = vi.fn<() => unknown>()
+    instalarApiFalsa(base([['/calificaciones', calificar]]))
+    const { wrapper } = await abrir()
+    await pestana(wrapper, 'Evaluar compañero')
+
+    document.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }))
+    await flushPromises()
+
+    expect(calificar).not.toHaveBeenCalled()
+  })
+
+  describe('HU-26: paginado', () => {
+    const subir = vi.fn<(opciones?: unknown) => void>()
+    const boton = (wrapper: Awaited<ReturnType<typeof abrir>>['wrapper'], etiqueta: string) =>
+      wrapper.get(`button[aria-label="${etiqueta}"]`)
+    const pedidas = (ruta: string) =>
+      vi
+        .mocked(apiClient.get)
+        .mock.calls.filter(([url]) => url === ruta)
+        .map(([, opciones]) => opciones!.params as Record<string, unknown>)
+
+    beforeEach(() => {
+      subir.mockClear()
+      Element.prototype.scrollIntoView = subir
+    })
+
+    it('el historial se pide de 6 en 6 y dice el total de viajes', async () => {
+      instalarApiFalsa(base([['/perfil/historial', { ...pagina(historial), total: 14 }]]))
+      const { wrapper } = await abrir()
+      expect(wrapper.text()).toContain('Registro Histórico de Viajes (14)')
+      expect(wrapper.text()).toContain('de 14 viajes')
+
+      await boton(wrapper, 'Página 3').trigger('click')
+      await flushPromises()
+
+      expect(pedidas('/perfil/historial')).toEqual([
+        { rol: 'Todos', pagina: 1, tamanoPagina: 6 },
+        { rol: 'Todos', pagina: 3, tamanoPagina: 6 },
+      ])
+      expect(subir).toHaveBeenCalledTimes(1)
+    })
+
+    it('al cambiar de filtro se vuelve a la primera página', async () => {
+      instalarApiFalsa(
+        base([['/perfil/historial', { ...pagina(historial), pagina: 2, total: 14 }]]),
+      )
+      const { wrapper } = await abrir()
+
+      await pestana(wrapper, 'Conductor')
+
+      expect(pedidas('/perfil/historial')[1]).toEqual({
+        rol: 'Conductor',
+        pagina: 1,
+        tamanoPagina: 6,
+      })
+    })
+
+    it('las reseñas también se ven por páginas', async () => {
+      const resenas = { ...reputacion.resenas, total: 13 }
+      instalarApiFalsa(base([['/perfil/calificaciones', { ...reputacion, resenas }]]))
+      const { wrapper } = await abrir()
+      await pestana(wrapper, 'Calificación Mutua')
+      expect(wrapper.text()).toContain('de 13 reseñas')
+
+      await boton(wrapper, 'Página siguiente').trigger('click')
+      await flushPromises()
+
+      expect(pedidas('/perfil/calificaciones')).toEqual([
+        { pagina: 1, tamanoPagina: 6 },
+        { pagina: 2, tamanoPagina: 6 },
+      ])
+      expect(subir).toHaveBeenCalledTimes(1)
     })
   })
 })

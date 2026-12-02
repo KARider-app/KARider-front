@@ -27,6 +27,17 @@ describe('InstalarAppBanner (HU-14)', () => {
     expect(evento.prompt).toHaveBeenCalledOnce()
   })
 
+  it('en iPhone, invita a usar «Agregar a pantalla de inicio» en vez del botón nativo', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)',
+    )
+    const wrapper = mount(InstalarAppBanner)
+
+    expect(wrapper.find('[role="region"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('Agregar a pantalla de inicio')
+    expect(wrapper.text()).not.toContain('Accede más rápido')
+  })
+
   it('el botón de cerrar oculta el banner y recuerda la preferencia', async () => {
     const wrapper = mount(InstalarAppBanner)
     window.dispatchEvent(eventoInstalacion())

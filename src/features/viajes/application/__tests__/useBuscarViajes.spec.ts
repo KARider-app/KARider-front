@@ -129,4 +129,87 @@ describe('useBuscarViajes · actualización automática (HU-18)', () => {
 
     expect(b.viajes.value.map((v) => v.id)).toEqual(['x1'])
   })
+
+  it('descarta el resultado de una búsqueda si mientras tanto se lanzó otra', async () => {
+    const buscar = vi.spyOn(viajesApi, 'buscar')
+    let resolverPrimera: (v: Awaited<ReturnType<typeof viajesApi.buscar>>) => void = () => {}
+    buscar.mockImplementationOnce(() => new Promise((r) => (resolverPrimera = r)))
+    const b = useBuscarViajes()
+    const primera = b.buscar(filtros)
+
+    buscar.mockResolvedValue(respuesta(viajes('nueva')))
+    const segunda = b.buscar({ ...filtros, destino: 'Tula' })
+    resolverPrimera(respuesta(viajes('vieja')))
+    await Promise.all([primera, segunda])
+
+    expect(b.viajes.value.map((v) => v.id)).toEqual(['nueva'])
+    expect(b.cargando.value).toBe(false)
+  })
+
+  it('descarta el error de una búsqueda si mientras tanto se lanzó otra', async () => {
+    const buscar = vi.spyOn(viajesApi, 'buscar')
+    let rechazarPrimera: (e: unknown) => void = () => {}
+    buscar.mockImplementationOnce(() => new Promise((_r, j) => (rechazarPrimera = j)))
+    const b = useBuscarViajes()
+    const primera = b.buscar(filtros)
+
+    buscar.mockResolvedValue(respuesta(viajes('nueva')))
+    const segunda = b.buscar({ ...filtros, destino: 'Tula' })
+    rechazarPrimera(errorApi(500, 'ERROR_SERVIDOR'))
+    await Promise.all([primera, segunda])
+
+    expect(b.error.value).toBeNull()
+    expect(b.viajes.value.map((v) => v.id)).toEqual(['nueva'])
+  })
+
+  it('no carga más páginas mientras ya hay una búsqueda en curso', async () => {
+    const buscar = vi.spyOn(viajesApi, 'buscar').mockImplementation(
+      () => new Promise(() => {}), // nunca resuelve: queda "cargando" todo el tiempo de la prueba
+    )
+    const b = useBuscarViajes()
+    void b.buscar(filtros)
+
+    await b.cargarMas(filtros)
+
+    expect(buscar).toHaveBeenCalledTimes(1)
+  })
+
+  it('descarta el resultado de "cargar más" si mientras tanto se lanzó otra búsqueda', async () => {
+    const buscar = vi
+      .spyOn(viajesApi, 'buscar')
+      .mockResolvedValue(respuesta(viajes('a1'), { tieneSiguiente: true, total: 3 }))
+    const b = useBuscarViajes()
+    await b.buscar(filtros)
+
+    let resolverCargarMas: (v: Awaited<ReturnType<typeof viajesApi.buscar>>) => void = () => {}
+    buscar.mockImplementationOnce(() => new Promise((r) => (resolverCargarMas = r)))
+    const cargandoMas = b.cargarMas(filtros)
+
+    buscar.mockResolvedValue(respuesta(viajes('nueva')))
+    await b.buscar({ ...filtros, destino: 'Tula' })
+    resolverCargarMas(respuesta(viajes('vieja'), { pagina: 2 }))
+    await cargandoMas
+
+    expect(b.viajes.value.map((v) => v.id)).toEqual(['nueva'])
+  })
+
+  it('descarta el error de "cargar más" si mientras tanto se lanzó otra búsqueda', async () => {
+    const buscar = vi
+      .spyOn(viajesApi, 'buscar')
+      .mockResolvedValue(respuesta(viajes('a1'), { tieneSiguiente: true, total: 3 }))
+    const b = useBuscarViajes()
+    await b.buscar(filtros)
+
+    let rechazarCargarMas: (e: unknown) => void = () => {}
+    buscar.mockImplementationOnce(() => new Promise((_r, j) => (rechazarCargarMas = j)))
+    const cargandoMas = b.cargarMas(filtros)
+
+    buscar.mockResolvedValue(respuesta(viajes('nueva')))
+    await b.buscar({ ...filtros, destino: 'Tula' })
+    rechazarCargarMas(errorApi(500, 'ERROR_SERVIDOR'))
+    await cargandoMas
+
+    expect(b.error.value).toBeNull()
+    expect(b.viajes.value.map((v) => v.id)).toEqual(['nueva'])
+  })
 })

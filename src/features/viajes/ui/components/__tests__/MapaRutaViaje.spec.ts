@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { errorApi, instalarApiFalsa } from '@/__tests__/apoyo/montaje'
+import { viajesApi } from '../../../api/viajesApi'
 import MapaRutaViaje from '../MapaRutaViaje.vue'
 
 const ruta = {
@@ -57,6 +58,15 @@ describe('MapaRutaViaje (HU-08 en el detalle del viaje)', () => {
     instalarApiFalsa([['/viajes/v1/ruta', respuesta]])
     const wrapper = await abrir()
     expect(wrapper.text()).toContain(mensaje)
+  })
+
+  it('mientras carga, avisa sin mostrar todavía el mapa', async () => {
+    vi.spyOn(viajesApi, 'ruta').mockImplementation(() => new Promise(() => {}))
+    const wrapper = mount(MapaRutaViaje, { props: { viajeId: 'v1' } })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Cargando la ruta…')
+    expect(wrapper.find('.mapa-falso').exists()).toBe(false)
   })
 
   it('si la ruta no carga, no ocupa espacio en la pantalla', async () => {

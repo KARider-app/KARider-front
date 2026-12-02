@@ -17,6 +17,43 @@ describe('useInstalarApp (HU-14)', () => {
   })
   afterEach(() => {
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  it('en modo standalone (ya instalada), lo detecta por matchMedia', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    const wrapper = mount(Anfitrion)
+
+    expect(wrapper.vm.instalada).toBe(true)
+  })
+
+  it('en iPhone y sin modo standalone, avisa que no hay botón nativo de instalación', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)',
+    )
+    const wrapper = mount(Anfitrion)
+
+    expect(wrapper.vm.esIosSinPrompt).toBe(true)
+  })
+
+  it('instalar() sin un evento capturado no hace nada', async () => {
+    const wrapper = mount(Anfitrion)
+
+    await wrapper.vm.instalar()
+
+    expect(wrapper.vm.instalando).toBe(false)
+  })
+
+  it('si la persona rechaza el prompt, se recuerda para no volver a insistir', async () => {
+    const wrapper = mount(Anfitrion)
+    const evento = eventoInstalacion()
+    evento.userChoice = Promise.resolve({ outcome: 'dismissed' })
+    window.dispatchEvent(evento)
+    await wrapper.vm.$nextTick()
+
+    await wrapper.vm.instalar()
+
+    expect(localStorage.getItem('karider.instalar.descartado')).toBe('1')
   })
 
   it('captura beforeinstallprompt y expone el botón de instalar', async () => {

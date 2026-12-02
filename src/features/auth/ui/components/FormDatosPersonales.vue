@@ -28,7 +28,7 @@ const datos = defineModel<DatosPersonales>({ required: true })
  * para avisar de inmediato («Máximo 60 letras» / «Máximo 30 caracteres») y no hasta salir del campo.
  */
 function validarLimite(campo: 'nombreCompleto' | 'password', valor: unknown, maximo: number) {
-  if (String(valor ?? '').length > maximo || props.errores[campo]) emit('validar', campo)
+  if (String(valor).length > maximo || props.errores[campo]) emit('validar', campo)
 }
 
 const opcionesCarrera = computed(() =>

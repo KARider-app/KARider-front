@@ -47,8 +47,7 @@ function marcar(lat: number, lng: number) {
 }
 
 /** Pone (o mueve) el pin en las coordenadas actuales del modelo. */
-function dibujarPin(centrar: boolean) {
-  if (!mapa) return
+function dibujarPin(mapa: L.Map, centrar: boolean) {
   if (latitud.value == null || longitud.value == null) {
     pin?.remove()
     pin = null
@@ -65,14 +64,15 @@ function dibujarPin(centrar: boolean) {
     })
     pin.addTo(mapa)
   }
-  if (centrar) mapa.setView(punto, Math.max(mapa.getZoom?.() ?? 0, ZOOM_CON_PUNTO))
+  if (centrar) mapa.setView(punto, Math.max(mapa.getZoom(), ZOOM_CON_PUNTO))
 }
 
 onMounted(() => {
-  if (!contenedor.value) return
+  const elemento = contenedor.value!
   const hayPunto = latitud.value != null && longitud.value != null
-  mapa = L.map(contenedor.value, { zoomControl: true, attributionControl: true })
-  mapa.setView(
+  const nuevo = L.map(elemento, { zoomControl: true, attributionControl: true })
+  mapa = nuevo
+  nuevo.setView(
     hayPunto ? [latitud.value!, longitud.value!] : [CAMPUS_UTTT.latitud, CAMPUS_UTTT.longitud],
     hayPunto ? ZOOM_CON_PUNTO : ZOOM_SIN_PUNTO,
   )
@@ -82,19 +82,19 @@ onMounted(() => {
     referrerPolicy: 'strict-origin-when-cross-origin',
     crossOrigin: 'anonymous',
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-  }).addTo(mapa)
-  mapa.on('click', (e: L.LeafletMouseEvent) => marcar(e.latlng.lat, e.latlng.lng))
-  dibujarPin(false)
+  }).addTo(nuevo)
+  nuevo.on('click', (e: L.LeafletMouseEvent) => marcar(e.latlng.lat, e.latlng.lng))
+  dibujarPin(nuevo, false)
 
   if (typeof ResizeObserver !== 'undefined') {
-    observador = new ResizeObserver(() => mapa?.invalidateSize())
-    observador.observe(contenedor.value)
+    observador = new ResizeObserver(() => nuevo.invalidateSize())
+    observador.observe(elemento)
   }
 })
 
 // Si el punto cambia desde fuera (se eligió una sugerencia o se quitó), el pin lo sigue.
 watch([latitud, longitud], () => {
-  dibujarPin(!movidoAMano)
+  dibujarPin(mapa!, !movidoAMano)
   movidoAMano = false
 })
 

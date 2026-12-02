@@ -50,12 +50,12 @@ async function alReservar(reserva: Reserva) {
     return
   }
   await router.replace({ query: { ...route.query, folio: reserva.folio } })
-  if (viaje.value) await cargar(viaje.value.id)
+  await cargar(viaje.value!.id)
 }
 
 /** Vuelve a pedir el viaje (por ejemplo, si el cupo cambió mientras el pasajero decidía). */
 function recargar() {
-  if (viaje.value) void cargar(viaje.value.id)
+  void cargar(viaje.value!.id)
 }
 
 const textoEstado: Record<EstadoViaje, string> = {

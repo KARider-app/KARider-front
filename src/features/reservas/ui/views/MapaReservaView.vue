@@ -59,9 +59,10 @@ watch(
   { immediate: true },
 )
 
-const puntoEncuentro = computed<PuntoMapa | null>(() => {
-  const p = reserva.value?.viaje.puntoEncuentro
-  return p ? { latitud: p.latitud, longitud: p.longitud, etiqueta: p.nombre } : null
+/** Solo se usa dentro del bloque que ya tiene la reserva cargada. */
+const puntoEncuentro = computed<PuntoMapa>(() => {
+  const p = reserva.value!.viaje.puntoEncuentro
+  return { latitud: p.latitud, longitud: p.longitud, etiqueta: p.nombre }
 })
 
 const puntoDestino = computed<PuntoMapa | null>(() =>
@@ -104,11 +105,9 @@ const textoObjetivo = computed(() =>
 )
 
 const urlGoogleMaps = computed(() =>
-  puntoEncuentro.value
-    ? enlaceGoogleMaps(puntoEncuentro.value, puntoDestino.value, puntosParadas.value)
-    : null,
+  enlaceGoogleMaps(puntoEncuentro.value, puntoDestino.value, puntosParadas.value),
 )
-const urlWaze = computed(() => (puntoEncuentro.value ? enlaceWaze(puntoEncuentro.value) : null))
+const urlWaze = computed(() => enlaceWaze(puntoEncuentro.value))
 
 const textoEstadoReserva = computed(() => {
   switch (reserva.value?.estado) {
@@ -131,10 +130,9 @@ const errorCopia = ref(false)
 let temporizadorToast: ReturnType<typeof setTimeout> | null = null
 
 async function copiarFolio() {
-  if (!reserva.value) return
   errorCopia.value = false
   try {
-    await navigator.clipboard.writeText(reserva.value.folio)
+    await navigator.clipboard.writeText(reserva.value!.folio)
     copiado.value = true
     if (temporizadorToast !== null) clearTimeout(temporizadorToast)
     temporizadorToast = setTimeout(() => (copiado.value = false), 2500)
@@ -230,7 +228,7 @@ const gpsEnVivo = computed(() => confirmada.value && viajeActivo.value && !!ubic
     >
       <!-- Mapa en tiempo real (HU-08) -->
       <div
-        v-if="confirmada && puntoEncuentro"
+        v-if="confirmada"
         class="relative w-full shrink-0 border-b border-[#C9DCE8] lg:col-span-3 lg:sticky lg:top-20 lg:rounded-2xl lg:overflow-hidden lg:border lg:shadow-md"
       >
         <MapaRuta
@@ -254,8 +252,9 @@ const gpsEnVivo = computed(() => confirmada.value && viajeActivo.value && !!ubic
               <div class="leading-tight">
                 <span class="text-[10px] text-[#C9DCE8] block">Conductor en camino:</span>
                 <span class="text-xs font-bold text-white">
-                  {{ textoObjetivo }} {{ minutos === null ? '—' : `~${textoTiempo(minutos)}` }}
-                  <template v-if="distancia !== null">({{ textoDistancia(distancia) }})</template>
+                  {{ textoObjetivo }} ~{{ textoTiempo(minutos!) }} ({{
+                    textoDistancia(distancia!)
+                  }})
                 </span>
               </div>
             </div>
@@ -265,7 +264,7 @@ const gpsEnVivo = computed(() => confirmada.value && viajeActivo.value && !!ubic
 
       <div
         class="flex-1 p-4 space-y-3 pb-6 md:px-8 md:py-6 md:max-w-3xl md:mx-auto md:w-full lg:col-span-2 lg:p-0 lg:max-w-none"
-        :class="confirmada && puntoEncuentro ? '' : 'lg:col-span-5 lg:max-w-3xl lg:mx-auto'"
+        :class="confirmada ? '' : 'lg:col-span-5 lg:max-w-3xl lg:mx-auto'"
       >
         <AlertMessage v-if="textoEstadoReserva" tipo="aviso">{{ textoEstadoReserva }}</AlertMessage>
 
@@ -371,7 +370,7 @@ const gpsEnVivo = computed(() => confirmada.value && viajeActivo.value && !!ubic
 
         <!-- Ruta real del viaje (HU-08) -->
         <section
-          v-if="confirmada && urlGoogleMaps"
+          v-if="confirmada"
           class="p-3.5 rounded-2xl bg-white border border-[#C9DCE8] shadow-xs space-y-2.5"
           aria-label="Ruta del viaje"
         >
@@ -419,7 +418,6 @@ const gpsEnVivo = computed(() => confirmada.value && viajeActivo.value && !!ubic
               <span>Abrir en Google Maps</span>
             </a>
             <a
-              v-if="urlWaze"
               :href="urlWaze"
               target="_blank"
               rel="noopener noreferrer"

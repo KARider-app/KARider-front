@@ -1,4 +1,5 @@
 import { apiClient } from '@/core/http/apiClient'
+import { POR_PAGINA } from '@/core/utils/paginacion'
 import type {
   BuscarViajesParams,
   EditarViajeRequest,
@@ -35,9 +36,11 @@ export const viajesApi = {
     apiClient
       .patch<ViajeDetalle>(`/viajes/${encodeURIComponent(id)}/estado`, { estado: 'Completado' })
       .then((r) => r.data),
-  misPublicados: (estado?: EstadoViaje, pagina = 1) =>
+  misPublicados: (estado?: EstadoViaje, pagina = 1, tamanoPagina = POR_PAGINA) =>
     apiClient
-      .get<PagedResult<ViajeResumen>>('/viajes/publicados', { params: { estado, pagina } })
+      .get<PagedResult<ViajeResumen>>('/viajes/publicados', {
+        params: { estado, pagina, tamanoPagina },
+      })
       .then((r) => r.data),
   detalle: (id: string) =>
     apiClient.get<ViajeDetalle>(`/viajes/${encodeURIComponent(id)}`).then((r) => r.data),

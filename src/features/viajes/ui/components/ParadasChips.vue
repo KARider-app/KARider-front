@@ -14,7 +14,7 @@ const llena = computed(() => paradas.value.length >= MAX_PARADAS)
 function agregar() {
   const r = paradaEsquema.safeParse(nueva.value)
   if (!r.success) {
-    errorLocal.value = r.error.issues[0]?.message ?? 'Parada no válida'
+    errorLocal.value = r.error.issues[0]!.message
     return
   }
   if (llena.value) return

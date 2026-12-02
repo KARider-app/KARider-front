@@ -15,6 +15,7 @@ const leaflet = vi.hoisted(() => ({
     quitado: boolean
   }[],
   eliminado: false,
+  invalidaciones: 0,
 }))
 
 vi.mock('leaflet', () => {
@@ -27,7 +28,7 @@ vi.mock('leaflet', () => {
         on: (evento: string, fn: Manejador) => {
           if (evento === 'click') leaflet.clicMapa = fn
         },
-        invalidateSize: vi.fn<() => void>(),
+        invalidateSize: () => leaflet.invalidaciones++,
         remove: () => (leaflet.eliminado = true),
       }),
     tileLayer: () => conAddTo({}),
@@ -77,6 +78,7 @@ describe('SelectorPuntoMapa (HU-22)', () => {
     leaflet.clicMapa = null
     leaflet.pines = []
     leaflet.eliminado = false
+    leaflet.invalidaciones = 0
   })
 
   it('sin punto abre centrado en la UTTT y sin pin', () => {
@@ -149,5 +151,26 @@ describe('SelectorPuntoMapa (HU-22)', () => {
     wrapper.unmount()
 
     expect(leaflet.eliminado).toBe(true)
+  })
+
+  it('recalcula el mapa cuando su contenedor cambia de tamaño', () => {
+    let alCambiar = () => {}
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(fn: () => void) {
+          alCambiar = fn
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+    const { wrapper } = montar({ latitud: null, longitud: null })
+
+    alCambiar()
+
+    expect(leaflet.invalidaciones).toBe(1)
+    wrapper.unmount()
+    vi.unstubAllGlobals()
   })
 })

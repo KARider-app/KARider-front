@@ -204,4 +204,45 @@ describe('LoginView', () => {
     expect(wrapper.text()).toContain('Tu correo quedó verificado.')
     expect(wrapper.text()).toContain('Tu contraseña se actualizó.')
   })
+
+  async function abrirLogin(ruta = '/login') {
+    const router = crearRouter()
+    await router.push(ruta)
+    await router.isReady()
+    return mount(LoginView, { global: { plugins: [router] }, attachTo: document.body })
+  }
+
+  it('llega con el correo ya escrito y solo muestra el aviso que corresponde', async () => {
+    const verificado = await abrirLogin('/login?correo=ana%40uttt.edu.mx&verificado=1')
+    const correo = verificado.get('input[type="email"]').element as HTMLInputElement
+    expect(correo.value).toBe('ana@uttt.edu.mx')
+    expect(verificado.text()).toContain('Tu correo quedó verificado.')
+    expect(verificado.text()).not.toContain('Tu contraseña se actualizó.')
+
+    const restablecida = await abrirLogin('/login?restablecida=1')
+    expect(restablecida.text()).toContain('Tu contraseña se actualizó.')
+    expect(restablecida.text()).not.toContain('Tu correo quedó verificado.')
+  })
+
+  it('con los campos vacíos muestra los errores en lugar de la ayuda', async () => {
+    const wrapper = await abrirLogin()
+    expect(wrapper.text()).toContain('Verificación activa')
+
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.findAll('[role="alert"]')).toHaveLength(2)
+    expect(wrapper.text()).not.toContain('Verificación activa')
+  })
+
+  it('si la API limita los intentos sin decir cuánto esperar, espera un minuto', async () => {
+    vi.spyOn(apiClient, 'post').mockRejectedValue(
+      new ApiError(429, 'LIMITE_SOLICITUDES_EXCEDIDO', 'Demasiados intentos.'),
+    )
+    const wrapper = await abrirLogin()
+
+    await enviarLogin(wrapper)
+
+    expect(wrapper.get('button[type="submit"]').text()).toContain('Espera 60 s')
+  })
 })

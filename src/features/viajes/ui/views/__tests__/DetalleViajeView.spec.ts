@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { ApiError } from '@/core/http/apiError'
@@ -302,5 +302,83 @@ describe('DetalleViajeView: avisos y datos de la ruta', () => {
     const { wrapper } = await montar()
 
     expect(wrapper.text()).toContain('Ver Ubicación y Mapa en Tiempo Real')
+  })
+
+  it('cuando el punto de partida tiene descripción, la muestra', async () => {
+    detalle.mockResolvedValue(
+      viaje({
+        puntoEncuentro: {
+          id: 1,
+          nombre: 'Entrada UTTT',
+          descripcion: 'Junto a la caseta',
+          latitud: 0,
+          longitud: 0,
+        },
+      }),
+    )
+    const { wrapper } = await montar()
+
+    expect(wrapper.text()).toContain('Junto a la caseta')
+  })
+
+  it('cuando el vehículo no está verificado, no muestra la insignia', async () => {
+    detalle.mockResolvedValue(
+      viaje({
+        vehiculo: {
+          modelo: 'Versa',
+          color: 'Azul',
+          anio: 2022,
+          placas: 'HNX-421-C',
+          verificado: false,
+        },
+      }),
+    )
+    const { wrapper } = await montar()
+
+    const seccionVehiculo = wrapper
+      .findAll('section')
+      .find((s) => s.text().includes('Vehículo de Traslado'))!
+    expect(seccionVehiculo.text()).not.toContain('Verificado')
+  })
+
+  it('cuando el conductor dejó una nota, la muestra', async () => {
+    detalle.mockResolvedValue(viaje({ notas: 'Favor de llegar 10 min antes.' }))
+    const { wrapper } = await montar()
+
+    expect(wrapper.text()).toContain('Nota del conductor')
+    expect(wrapper.text()).toContain('Favor de llegar 10 min antes.')
+  })
+
+  describe('en pantallas de escritorio', () => {
+    beforeEach(() => {
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: true,
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }))
+    })
+
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    it('muestra el panel de reserva en la columna lateral en vez de fijo abajo', async () => {
+      detalle.mockResolvedValue(viaje({ estado: 'Programado', esPropietario: false }))
+      const { wrapper } = await montar()
+
+      expect(wrapper.find('form').exists()).toBe(true)
+    })
+  })
+
+  it('al salir de la pantalla no pide un viaje sin identificador', async () => {
+    detalle.mockResolvedValue(viaje())
+    const { router } = await montar()
+    detalle.mockClear()
+
+    await router.push('/')
+    await flushPromises()
+
+    expect(detalle).not.toHaveBeenCalled()
   })
 })
