@@ -1,4 +1,5 @@
 import { apiClient } from '@/core/http/apiClient'
+import { POR_PAGINA } from '@/core/utils/paginacion'
 import type { VehiculoRequest } from '@/features/auth/domain/tipos'
 import type { PagedResult, Vehiculo } from '@/features/viajes/domain/tipos'
 import type {
@@ -18,10 +19,14 @@ export const perfilApi = {
     apiClient.put<Perfil>('/perfil', p).then((r) => r.data),
   historial: (rol: FiltroRolHistorial = 'Todos', pagina = 1) =>
     apiClient
-      .get<PagedResult<HistorialItem>>('/perfil/historial', { params: { rol, pagina } })
+      .get<PagedResult<HistorialItem>>('/perfil/historial', {
+        params: { rol, pagina, tamanoPagina: POR_PAGINA },
+      })
       .then((r) => r.data),
   calificaciones: (pagina = 1) =>
-    apiClient.get<Reputacion>('/perfil/calificaciones', { params: { pagina } }).then((r) => r.data),
+    apiClient
+      .get<Reputacion>('/perfil/calificaciones', { params: { pagina, tamanoPagina: POR_PAGINA } })
+      .then((r) => r.data),
   credenciales: () => apiClient.get<Credenciales>('/perfil/credenciales').then((r) => r.data),
   pendientes: () =>
     apiClient.get<CalificacionPendiente[]>('/calificaciones/pendientes').then((r) => r.data),

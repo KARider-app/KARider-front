@@ -169,4 +169,12 @@ describe('MapaRuta (HU-08)', () => {
     expect(observadores[0]!.desconectado).toBe(true)
     expect(dibujo.eliminado).toBe(true)
   })
+
+  it('en un navegador sin ResizeObserver el mapa se dibuja igual', () => {
+    vi.stubGlobal('ResizeObserver', undefined)
+    const wrapper = mount(MapaRuta, { props: { puntoEncuentro: encuentro } })
+    expect(dibujo.marcadores.map((m) => m.titulo)).toContain('Puerta Principal')
+    wrapper.unmount()
+    expect(dibujo.eliminado).toBe(true)
+  })
 })

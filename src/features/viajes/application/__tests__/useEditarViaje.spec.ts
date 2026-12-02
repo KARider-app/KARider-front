@@ -157,4 +157,17 @@ describe('useEditarViaje (HU-09)', () => {
     expect(guardado).toBe(false)
     expect(formulario.errorGeneral.value?.code).toBe('VIAJE_SIN_CUPO')
   })
+
+  it('sin un viaje cargado no guarda nada', async () => {
+    const { guardar } = useEditarViaje()
+    expect(await guardar()).toBe(false)
+    expect(editar).not.toHaveBeenCalled()
+  })
+
+  it('un viaje sin notas deja el campo vacío, no «null»', async () => {
+    detalle.mockResolvedValue(viaje({ notas: null }))
+    const { cargar, formulario } = useEditarViaje()
+    await cargar('v1')
+    expect(formulario.valores.value.notas).toBe('')
+  })
 })

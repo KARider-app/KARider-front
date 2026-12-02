@@ -64,4 +64,14 @@ describe('guards de navegación', () => {
     expect(router.currentRoute.value.name).toBe('publicar-1')
     expect(auth.modoConductor).toBe(true)
   })
+
+  it('un conductor que ya está en modo conductor entra a publicar sin cambios', async () => {
+    const auth = useAuthStore()
+    auth.usuario = usuario('Conductor')
+    auth.cambiarModo('Conductor')
+    const router = crearRouter()
+    await router.push('/publicar')
+    expect(router.currentRoute.value.name).toBe('publicar-1')
+    expect(auth.modoConductor).toBe(true)
+  })
 })

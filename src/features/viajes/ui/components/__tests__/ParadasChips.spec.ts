@@ -57,4 +57,15 @@ describe('ParadasChips', () => {
     expect(conError.text()).toContain('Máximo 5 paradas')
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   })
+
+  it('con el máximo de paradas, ni siquiera forzando Enter agrega otra', async () => {
+    const wrapper = montar(['a', 'b', 'c', 'd'])
+    await wrapper.get('input').setValue('El Crucero')
+    await wrapper.setProps({ modelValue: ['a', 'b', 'c', 'd', 'e'] })
+
+    const campo = wrapper.get('input').element
+    campo.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+  })
 })

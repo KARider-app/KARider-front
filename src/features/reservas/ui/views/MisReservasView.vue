@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { ArrowLeft, Car, ChevronRight, Clock, History, MapPin, Navigation } from 'lucide-vue-next'
 import { useAuthStore } from '@/features/auth/application/useAuthStore'
 import { useMisRutas } from '@/features/viajes/application/useMisRutas'
@@ -7,6 +7,7 @@ import { yaEsHoraDeSalir } from '@/features/viajes/domain/rutasActivas'
 import type { EstadoViaje } from '@/features/viajes/domain/tipos'
 import { fechaHora, horaCorta, mxn } from '@/core/utils/formato'
 import AlertMessage from '@/shared/components/AlertMessage.vue'
+import PaginadorLista from '@/shared/components/PaginadorLista.vue'
 import { mensajeDeError } from '@/shared/composables/useApiError'
 import { useMisReservas } from '../../application/useMisReservas'
 import type { EstadoReserva } from '../../domain/tipos'
@@ -14,6 +15,8 @@ import type { EstadoReserva } from '../../domain/tipos'
 const auth = useAuthStore()
 const {
   reservas,
+  pagina: paginaReservas,
+  total: totalReservas,
   cargando: cargandoReservas,
   error: errorReservas,
   sinConexion: reservasSinConexion,
@@ -21,10 +24,13 @@ const {
 } = useMisReservas()
 const {
   grupos,
+  pagina: paginaRutas,
+  totalActivas,
   pasadas,
   cargando: cargandoRutas,
   error: errorRutas,
   cargar: cargarRutas,
+  irAPagina: irAPaginaRutas,
 } = useMisRutas()
 
 const textoEstadoReserva: Record<EstadoReserva, string> = {
@@ -52,6 +58,20 @@ function cargar() {
 onMounted(cargar)
 watch(() => auth.modoConductor, cargar)
 
+/** HU-26: al cambiar de página se vuelve al inicio de la lista. */
+const inicioLista = ref<HTMLElement>()
+const subir = () => inicioLista.value!.scrollIntoView({ block: 'start', behavior: 'smooth' })
+
+function cambiarPaginaReservas(pagina: number) {
+  void cargarReservas(pagina)
+  subir()
+}
+
+function cambiarPaginaRutas(pagina: number) {
+  irAPaginaRutas(pagina)
+  subir()
+}
+
 const estiloReserva: Record<EstadoReserva, string> = {
   Pendiente: 'bg-amber-50 text-amber-800 border-amber-200',
   Confirmada: 'bg-emerald-50 text-emerald-800 border-emerald-200',
@@ -70,7 +90,10 @@ const estiloViaje: Record<EstadoViaje, string> = {
 </script>
 
 <template>
-  <main class="flex flex-col min-h-full flex-1 bg-[#F3F7FA] text-[#1D2D44]">
+  <main
+    ref="inicioLista"
+    class="flex flex-col min-h-full flex-1 bg-[#F3F7FA] text-[#1D2D44] md:scroll-mt-16"
+  >
     <header
       class="bg-[#1D2D44] text-white px-5 pt-4 pb-4 rounded-b-2xl md:rounded-none md:px-8 md:py-6 shadow-sm"
     >
@@ -176,6 +199,14 @@ const estiloViaje: Record<EstadoViaje, string> = {
           </ul>
         </section>
 
+        <PaginadorLista
+          v-if="!cargandoRutas"
+          :pagina="paginaRutas"
+          :total="totalActivas"
+          elementos="rutas"
+          @cambiar="cambiarPaginaRutas"
+        />
+
         <!-- Las rutas pasadas no se borran: están en el historial del perfil. -->
         <RouterLink
           v-if="!cargandoRutas && !errorRutas && pasadas > 0"
@@ -197,7 +228,12 @@ const estiloViaje: Record<EstadoViaje, string> = {
         <AlertMessage v-if="errorReservas" tipo="error">{{
           mensajeDeError(errorReservas)
         }}</AlertMessage>
-        <p v-if="cargandoReservas" class="py-8 text-center text-xs text-[#4B5563]">Cargando…</p>
+        <p
+          v-if="cargandoReservas && reservas.length === 0"
+          class="py-8 text-center text-xs text-[#4B5563]"
+        >
+          Cargando…
+        </p>
         <section
           v-else-if="!errorReservas && reservas.length === 0"
           class="py-12 px-4 text-center rounded-2xl bg-white border border-[#C9DCE8]"
@@ -212,7 +248,11 @@ const estiloViaje: Record<EstadoViaje, string> = {
           </RouterLink>
         </section>
 
-        <ul class="space-y-3 md:space-y-0 md:grid md:grid-cols-2 lg:grid-cols-3 md:gap-4">
+        <ul
+          class="space-y-3 md:space-y-0 md:grid md:grid-cols-2 lg:grid-cols-3 md:gap-4 transition-opacity"
+          :class="{ 'opacity-50': cargandoReservas }"
+          :aria-busy="cargandoReservas"
+        >
           <li v-for="r in reservas" :key="r.id">
             <RouterLink
               :to="{ name: 'mapa-reserva', params: { id: r.id } }"
@@ -254,6 +294,14 @@ const estiloViaje: Record<EstadoViaje, string> = {
             </RouterLink>
           </li>
         </ul>
+
+        <PaginadorLista
+          :pagina="paginaReservas"
+          :total="totalReservas"
+          :cargando="cargandoReservas"
+          elementos="reservas"
+          @cambiar="cambiarPaginaReservas"
+        />
       </template>
     </div>
   </main>

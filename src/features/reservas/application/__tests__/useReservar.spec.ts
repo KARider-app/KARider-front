@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { diferida } from '@/__tests__/apoyo/diferida'
 import { ApiError } from '@/core/http/apiError'
 import { reservasApi } from '../../api/reservasApi'
 import type { Reserva } from '../../domain/tipos'
@@ -52,5 +53,18 @@ describe('useReservar (HU-07)', () => {
     expect(resultado).toBeNull()
     expect(error.value?.code).toBe('VIAJE_SIN_CUPO')
     expect(reservando.value).toBe(false)
+  })
+
+  it('un segundo toque mientras se aparta no crea otra reserva', async () => {
+    const peticion = diferida<Reserva>()
+    crear.mockReturnValue(peticion.promesa)
+    const { reservar } = useReservar()
+
+    const primera = reservar('v1', 3)
+    expect(await reservar('v1', 3)).toBeNull()
+    expect(crear).toHaveBeenCalledTimes(1)
+
+    peticion.resolver({ id: 'r1' } as Reserva)
+    expect(await primera).toEqual({ id: 'r1' })
   })
 })

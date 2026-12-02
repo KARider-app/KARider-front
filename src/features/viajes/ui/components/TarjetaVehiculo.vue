@@ -16,9 +16,9 @@ defineProps<{
     class="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#EDEDED] flex items-center justify-between gap-2 text-xs"
   >
     <div class="min-w-0">
-      <span class="font-bold text-[#1D2D44] block truncate"
-        >{{ modelo }}<template v-if="anio"> {{ anio }}</template></span
-      >
+      <span class="font-bold text-[#1D2D44] block truncate">{{
+        anio ? `${modelo} ${anio}` : modelo
+      }}</span>
       <span class="text-[10px] text-[#4B5563]">Color {{ color }} • Placas: {{ placas }}</span>
     </div>
     <span

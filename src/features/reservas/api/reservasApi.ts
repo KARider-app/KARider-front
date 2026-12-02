@@ -1,4 +1,5 @@
 import { apiClient } from '@/core/http/apiClient'
+import { POR_PAGINA } from '@/core/utils/paginacion'
 import type { PagedResult } from '@/features/viajes/domain/tipos'
 import type { EstadoReserva, Reserva } from '../domain/tipos'
 
@@ -10,9 +11,9 @@ export const reservasApi = {
       .then((r) => r.data),
   obtener: (id: string) =>
     apiClient.get<Reserva>(`/reservas/${encodeURIComponent(id)}`).then((r) => r.data),
-  misReservas: (estado?: EstadoReserva, pagina = 1) =>
+  misReservas: (estado?: EstadoReserva, pagina = 1, tamanoPagina = POR_PAGINA) =>
     apiClient
-      .get<PagedResult<Reserva>>('/reservas', { params: { estado, pagina } })
+      .get<PagedResult<Reserva>>('/reservas', { params: { estado, pagina, tamanoPagina } })
       .then((r) => r.data),
   cancelar: (id: string) =>
     apiClient.post<Reserva>(`/reservas/${encodeURIComponent(id)}/cancelar`).then((r) => r.data),

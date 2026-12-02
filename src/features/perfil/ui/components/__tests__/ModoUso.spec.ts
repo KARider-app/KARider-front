@@ -4,6 +4,7 @@ import { apiClient } from '@/core/http/apiClient'
 import { ApiError } from '@/core/http/apiError'
 import { errorApi, instalarApiFalsa, montar, vehiculo } from '@/__tests__/apoyo/montaje'
 import { useAuthStore } from '@/features/auth/application/useAuthStore'
+import FormVehiculo from '@/features/auth/ui/components/FormVehiculo.vue'
 import ModoUso from '../ModoUso.vue'
 
 const abrir = (rol: 'Pasajero' | 'Conductor') =>
@@ -123,5 +124,28 @@ describe('ModoUso (HU-17)', () => {
     await boton(wrapper, 'Cancelar').trigger('click')
 
     expect(wrapper.find('form').exists()).toBe(false)
+  })
+
+  it('si la API rechaza un campo sin explicar por qué, usa el detalle general', async () => {
+    instalarApiFalsa([
+      ['/vehiculos', new ApiError(400, 'VALIDACION_FALLIDA', 'Revisa los datos.', { modelo: [] })],
+    ])
+    const { wrapper } = await abrir('Pasajero')
+
+    await llenarVehiculo(wrapper)
+    await enviar(wrapper)
+
+    expect(wrapper.get('[role="alert"]').text()).toBe('Revisa los datos.')
+  })
+
+  it('actualiza el vehículo cuando el formulario emite otro valor', async () => {
+    const { wrapper } = await abrir('Pasajero')
+    await boton(wrapper, 'Quiero ser conductor').trigger('click')
+    const form = wrapper.getComponent(FormVehiculo)
+
+    form.vm.$emit('update:modelValue', { ...form.props('modelValue'), modelo: 'Aveo' })
+    await flushPromises()
+
+    expect(wrapper.getComponent(FormVehiculo).props('modelValue')).toMatchObject({ modelo: 'Aveo' })
   })
 })

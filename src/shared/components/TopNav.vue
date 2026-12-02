@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { LogOut } from 'lucide-vue-next'
+import { iniciales } from '@/core/utils/formato'
 import { useNavegacion, type ItemNavegacion } from '@/shared/composables/useNavegacion'
 import LogoKarider from './LogoKarider.vue'
 import type { UsuarioSesion } from '@/features/auth/domain/tipos'
@@ -15,16 +17,6 @@ const { items, esActivo } = useNavegacion(props)
 
 /** «Salir» va a la derecha junto al usuario; el resto son las secciones. */
 const secciones = computed(() => items.value.filter((i) => i.clave !== 'salir'))
-const salir = computed(() => items.value.find((i) => i.clave === 'salir'))
-
-const iniciales = computed(() =>
-  (props.usuario?.nombreCompleto ?? '')
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase())
-    .join(''),
-)
 
 function clases(item: ItemNavegacion) {
   return [
@@ -95,16 +87,15 @@ function clases(item: ItemNavegacion) {
               class="w-8 h-8 rounded-full border-2 border-[#8AA9C4] bg-[#3E5C76] flex items-center justify-center text-[11px] font-black"
               aria-hidden="true"
             >
-              {{ iniciales }}
+              {{ iniciales(usuario.nombreCompleto) }}
             </span>
           </div>
           <button
-            v-if="salir"
             type="button"
             class="px-2.5 py-1.5 rounded-lg bg-[#3E5C76]/60 hover:bg-[#3E5C76] text-xs font-semibold text-white flex items-center gap-1.5 border border-white/10 transition-colors"
             @click="emit('salir')"
           >
-            <component :is="salir.icono" class="w-3.5 h-3.5 text-[#8AA9C4]" aria-hidden="true" />
+            <LogOut class="w-3.5 h-3.5 text-[#8AA9C4]" aria-hidden="true" />
             <span>Salir</span>
           </button>
         </template>

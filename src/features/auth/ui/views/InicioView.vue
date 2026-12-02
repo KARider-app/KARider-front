@@ -16,6 +16,7 @@ import {
   UserCheck,
   UserPlus,
 } from 'lucide-vue-next'
+import { iniciales } from '@/core/utils/formato'
 import { env } from '@/core/config/env'
 import LogoKarider from '@/shared/components/LogoKarider.vue'
 import { useAuthStore } from '../../application/useAuthStore'
@@ -73,15 +74,6 @@ const acciones = computed<Accion[]>(() => [
     hover: 'hover:border-[#3E5C76]',
   },
 ])
-
-const iniciales = computed(() =>
-  (auth.usuario?.nombreCompleto ?? '')
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase())
-    .join(''),
-)
 
 /** Flujo oficial del MVP para quien todavía no tiene sesión. */
 const flujoMvp = [
@@ -170,7 +162,7 @@ const compromisos = [
                 class="w-12 h-12 rounded-full border-2 border-[#8AA9C4] bg-[#3E5C76] flex items-center justify-center text-sm font-black"
                 aria-hidden="true"
               >
-                {{ iniciales }}
+                {{ iniciales(auth.usuario?.nombreCompleto) }}
               </div>
               <div
                 class="absolute -bottom-1 -right-1 bg-emerald-500 rounded-full p-0.5 border border-[#1D2D44]"

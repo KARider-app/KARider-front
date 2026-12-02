@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Importa funciones reactivas y el ciclo de vida de Vue.
-import { computed, onMounted, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 
 // Permite acceder de forma reactiva al store de Pinia.
 import { storeToRefs } from 'pinia'
@@ -64,18 +64,13 @@ const { valores, errores, errorGeneral, enviando, enviar, validarCampo } = useFo
 const errorPaso1 = ref<ApiError | null>(null)
 
 // Obtiene los mensajes individuales que devuelve el error de la API.
-const mensajesPaso1 = computed(() => {
-  const e = errorPaso1.value
-
-  // Si no hay error del primer paso, no se muestran mensajes.
-  if (!e) return []
-
+function mensajesDe(e: ApiError) {
   // Agrupa los mensajes de validación de todos los campos.
   const mensajes = Object.values(e.errors).flat()
 
   // Si no hay errores por campo, utiliza el detalle general del error.
   return mensajes.length ? mensajes : [e.detail]
-})
+}
 
 // Al cargar la pantalla, verifica que el primer paso esté completo.
 onMounted(() => {
@@ -232,7 +227,7 @@ function guardar() {
 
       <!-- Muestra errores que deben corregirse en el primer paso. -->
       <AlertMessage class="md:col-span-2" v-if="errorPaso1" tipo="error">
-        <span v-for="m in mensajesPaso1" :key="m">{{ m }}</span>
+        <span v-for="m in mensajesDe(errorPaso1)" :key="m">{{ m }}</span>
 
         <!-- Permite regresar a corregir la ruta o el horario. -->
         <RouterLink :to="{ name: 'publicar-1' }" class="font-bold underline">

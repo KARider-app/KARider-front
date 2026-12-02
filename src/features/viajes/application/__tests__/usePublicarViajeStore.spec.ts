@@ -96,4 +96,14 @@ describe('usePublicarViajeStore (HU-22)', () => {
     expect(store.errorVehiculos).not.toBeNull()
     expect(store.vehiculosCargados).toBe(false)
   })
+
+  it('si el vehículo lleva menos pasajeros que los elegidos, ajusta los asientos', async () => {
+    const store = llenarPaso1({ destinoLatitud: null, destinoLongitud: null })
+    misVehiculos.mockResolvedValue([{ id: 'veh1', capacidad: 2 } as Vehiculo])
+
+    await store.cargarVehiculos()
+
+    expect(store.capacidad).toBe(2)
+    expect(store.borrador.asientos).toBe(2)
+  })
 })

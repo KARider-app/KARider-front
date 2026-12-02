@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { usuario } from '@/__tests__/apoyo/montaje'
+import { session } from '@/core/auth/session'
 import { EVENTO_USUARIO_ACTUALIZADO } from '@/core/http/apiClient'
 import { authApi } from '../../api/authApi'
 import type { AuthResponse } from '../../domain/tipos'
@@ -253,5 +254,32 @@ describe('useAuthStore · modo de uso (HU-17)', () => {
     await auth.logout()
 
     expect(auth.autenticado).toBe(false)
+  })
+
+  it('si la API rechaza el refresh token al abrir la app, cierra la sesión', async () => {
+    localStorage.setItem('karider.usuario', JSON.stringify(usuario('Pasajero')))
+    session.guardar('viejo', 'refresh-vencido', true)
+    refrescarSesion.mockImplementation(async () => {
+      session.cerrar()
+      return null
+    })
+    const auth = useAuthStore()
+
+    await auth.restaurar()
+
+    expect(auth.autenticado).toBe(false)
+  })
+
+  it('si la API falla al cerrar sesión, de todas formas se cierra en el dispositivo', async () => {
+    session.guardar('a', 'refresh', true)
+    const auth = useAuthStore()
+    auth.usuario = usuario('Pasajero')
+    desactivarPushLocal.mockResolvedValue()
+    vi.spyOn(authApi, 'logout').mockRejectedValue(new Error('sin conexión'))
+
+    await auth.logout()
+
+    expect(auth.autenticado).toBe(false)
+    expect(session.getRefreshToken()).toBeNull()
   })
 })
