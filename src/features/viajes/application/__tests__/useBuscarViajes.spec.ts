@@ -62,6 +62,22 @@ describe('useBuscarViajes · actualización automática (HU-18)', () => {
     expect(b.total.value).toBe(23)
   })
 
+  it('si cargar más falla, muestra el error sin perder los viajes ya mostrados', async () => {
+    const primera = viajes('a1', 'a2')
+    const buscar = vi
+      .spyOn(viajesApi, 'buscar')
+      .mockResolvedValue(respuesta(primera, { tieneSiguiente: true, total: 4 }))
+    const b = useBuscarViajes()
+    await b.buscar(filtros)
+
+    buscar.mockRejectedValue(errorApi(500, 'ERROR_SERVIDOR'))
+    await b.cargarMas(filtros)
+
+    expect(b.error.value?.code).toBe('ERROR_SERVIDOR')
+    expect(b.viajes.value.map((v) => v.id)).toEqual(['a1', 'a2'])
+    expect(b.cargandoMas.value).toBe(false)
+  })
+
   it('si falla (p. ej. sin conexión) conserva la lista sin mostrar error', async () => {
     const buscar = vi.spyOn(viajesApi, 'buscar').mockResolvedValue(respuesta(viajes('v1')))
     const b = useBuscarViajes()

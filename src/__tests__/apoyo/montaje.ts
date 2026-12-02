@@ -240,7 +240,6 @@ const NOMBRES = [
   ['/recuperar-contrasena', 'recuperar'],
   ['/publicar', 'publicar-1'],
   ['/publicar/gastos', 'publicar-2'],
-  ['/publicar/borradores', 'borradores'],
   ['/viajes', 'buscar'],
   ['/viajes/:id', 'viaje'],
   ['/viajes/:id/editar', 'viaje-editar'],

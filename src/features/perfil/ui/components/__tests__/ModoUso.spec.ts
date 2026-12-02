@@ -16,6 +16,7 @@ async function llenarVehiculo(wrapper: VueWrapper) {
   await boton(wrapper, 'Quiero ser conductor').trigger('click')
   const inputs = wrapper.findAll('input')
   await inputs[0]!.setValue('Nissan Versa')
+  await inputs[0]!.trigger('blur')
   await inputs[1]!.setValue('HNX421BCD')
   await inputs[2]!.setValue('Gris')
   await inputs[3]!.setValue('2020')

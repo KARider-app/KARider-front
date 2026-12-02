@@ -55,13 +55,6 @@ export function useFormulario<S extends z.ZodType, T extends object>(
     errores.value = siguientes
   }
 
-  function limpiarError(campo: string) {
-    if (!(campo in errores.value)) return
-    const siguientes = { ...errores.value }
-    delete siguientes[campo]
-    errores.value = siguientes
-  }
-
   /**
    * Muestra los errores de la API: los de `errors` debajo de su campo; los códigos de
    * `campoPorCodigo` en el campo indicado; el resto como aviso general.
@@ -116,7 +109,6 @@ export function useFormulario<S extends z.ZodType, T extends object>(
     enviando,
     validar,
     validarCampo,
-    limpiarError,
     aplicarErrorApi,
     enviar,
   }

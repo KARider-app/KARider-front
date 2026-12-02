@@ -13,6 +13,7 @@ vi.mock('../../api/viajesApi', () => ({
 }))
 
 const publicar = vi.mocked(viajesApi.publicar)
+const misVehiculos = vi.mocked(viajesApi.misVehiculos)
 
 describe('usePublicarViajeStore (HU-22)', () => {
   beforeEach(() => {
@@ -20,6 +21,7 @@ describe('usePublicarViajeStore (HU-22)', () => {
     setActivePinia(createPinia())
     publicar.mockReset()
     publicar.mockResolvedValue({ id: 'v1' } as ViajeDetalle)
+    misVehiculos.mockReset()
   })
 
   function llenarPaso1(coordenadas: {
@@ -74,5 +76,24 @@ describe('usePublicarViajeStore (HU-22)', () => {
     expect(store.borrador.destino).toBe('Tula')
     expect(store.borrador.destinoLatitud).toBeNull()
     expect(store.borrador.destinoLongitud).toBeNull()
+  })
+
+  it('con un borrador corrupto en sessionStorage, empieza con uno vacío en vez de fallar', () => {
+    sessionStorage.setItem('karider.borrador-viaje', '{esto no es JSON válido')
+
+    const store = usePublicarViajeStore()
+
+    expect(store.borrador.destino).toBe('')
+    expect(store.borrador.asientos).toBe(3)
+  })
+
+  it('si falla la carga de vehículos, expone el error', async () => {
+    misVehiculos.mockRejectedValue(new Error('sin conexión'))
+    const store = usePublicarViajeStore()
+
+    await store.cargarVehiculos()
+
+    expect(store.errorVehiculos).not.toBeNull()
+    expect(store.vehiculosCargados).toBe(false)
   })
 })

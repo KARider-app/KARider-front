@@ -17,6 +17,16 @@ async function escribir(wrapper: VueWrapper, etiqueta: string, valor: string) {
 }
 
 describe('RegistroView (HU-01)', () => {
+  it('cambiar a Conductor muestra los datos del auto', async () => {
+    instalarApiFalsa([['/catalogos/carreras', [{ id: 1, nombre: 'Ing. en Software' }]]])
+    const { wrapper } = await montar(RegistroView, { ruta: '/registro', nombre: 'registro' })
+    expect(wrapper.text()).not.toContain('Datos del Auto del Conductor:')
+
+    await wrapper.get('input[type="radio"][value="Conductor"]').setValue()
+
+    expect(wrapper.text()).toContain('Datos del Auto del Conductor:')
+  })
+
   it('pide los datos del auto cuando el rol es Conductor', async () => {
     instalarApiFalsa([['/catalogos/carreras', [{ id: 1, nombre: 'Ing. en Software' }]]])
     const { wrapper } = await montar(RegistroView, {
@@ -43,6 +53,63 @@ describe('RegistroView (HU-01)', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(wrapper.findAll('[role="alert"]').length).toBeGreaterThan(0)
+  })
+
+  async function llenarDatosPersonales(wrapper: VueWrapper) {
+    await escribir(wrapper, 'Nombre Completo (como aparece en tu credencial)', 'Ana Ruiz Torres')
+    await escribir(wrapper, 'Matrícula UTTT', '22300631')
+    await escribir(wrapper, 'WhatsApp / Celular', '7731112222')
+    await wrapper.get('select').setValue('1')
+    await escribir(wrapper, 'Correo Institucional (@uttt.edu.mx)', 'ana@uttt.edu.mx')
+    await escribir(wrapper, 'Contraseña', 'Clave-Segura1')
+    await escribir(wrapper, 'Confirma tu contraseña', 'Clave-Segura1')
+  }
+
+  it('al registrarse con éxito, entra a verificar su correo', async () => {
+    instalarApiFalsa([
+      ['/catalogos/carreras', [{ id: 1, nombre: 'Ing. en Software' }]],
+      ['/auth/registro', { usuarioId: 'u1', correoInstitucional: 'ana@uttt.edu.mx' }],
+    ])
+    const { wrapper, router } = await montar(RegistroView, {
+      ruta: '/registro',
+      nombre: 'registro',
+    })
+
+    await llenarDatosPersonales(wrapper)
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(router.currentRoute.value.name).toBe('verificar')
+    expect(router.currentRoute.value.query.correo).toBe('ana@uttt.edu.mx')
+  })
+
+  it('con el correo ya registrado, ofrece ir a iniciar sesión', async () => {
+    instalarApiFalsa([
+      ['/catalogos/carreras', [{ id: 1, nombre: 'Ing. en Software' }]],
+      ['/auth/registro', errorApi(409, 'USUARIO_CORREO_DUPLICADO')],
+    ])
+    const { wrapper } = await montar(RegistroView, { ruta: '/registro', nombre: 'registro' })
+
+    await llenarDatosPersonales(wrapper)
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('¿Ya tienes cuenta?')
+    expect(wrapper.findAll('a').some((a) => a.text() === 'Iniciar sesión')).toBe(true)
+  })
+
+  it('con un error que no es de un campo en particular, muestra el aviso general', async () => {
+    instalarApiFalsa([
+      ['/catalogos/carreras', [{ id: 1, nombre: 'Ing. en Software' }]],
+      ['/auth/registro', errorApi(500, 'ERROR_SERVIDOR')],
+    ])
+    const { wrapper } = await montar(RegistroView, { ruta: '/registro', nombre: 'registro' })
+
+    await llenarDatosPersonales(wrapper)
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Error ERROR_SERVIDOR')
   })
 })
 
@@ -100,6 +167,16 @@ describe('VerificarCorreoView (HU-01)', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(wrapper.findAll('[role="alert"]').length).toBeGreaterThan(0)
+  })
+
+  it('sin correo en la URL, marca el campo al salir de él vacío', async () => {
+    const { wrapper } = await montar(VerificarCorreoView, {
+      ruta: '/verificar-correo',
+      nombre: 'verificar',
+    })
+    await wrapper.get('input[autocomplete="email"]').trigger('blur')
+    await flushPromises()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(true)
   })
 
   it('si el correo ya estaba verificado, regresa al login', async () => {
@@ -164,6 +241,17 @@ describe('RecuperarContrasenaView', () => {
       .trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('Enviar código')
+  })
+
+  it('con un correo mal escrito, marca el campo con el error de validación', async () => {
+    const { wrapper } = await montar(RecuperarContrasenaView, {
+      ruta: '/recuperar-contrasena',
+      nombre: 'recuperar',
+    })
+    await wrapper.get('input[type="email"]').setValue('no-es-un-correo')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(true)
   })
 
   it('muestra el error al solicitar el código', async () => {

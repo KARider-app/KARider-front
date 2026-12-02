@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { ApiError } from '@/core/http/apiError'
 import { viajesApi } from '../../../api/viajesApi'
+import { reservasApi } from '@/features/reservas/api/reservasApi'
 import type { ViajeDetalle } from '../../../domain/tipos'
+import type { Reserva } from '@/features/reservas/domain/tipos'
 import DetalleViajeView from '../DetalleViajeView.vue'
 
 vi.mock('../../../api/viajesApi', () => ({
@@ -13,10 +16,15 @@ vi.mock('../../../api/viajesApi', () => ({
     finalizar: vi.fn<(id: string) => Promise<ViajeDetalle>>(),
   },
 }))
+vi.mock('@/features/reservas/api/reservasApi', () => ({
+  reservasApi: { crear: vi.fn<(viajeId: string, asientos: number) => Promise<Reserva>>() },
+}))
 
 const detalle = vi.mocked(viajesApi.detalle)
+const publicarBorrador = vi.mocked(viajesApi.publicarBorrador)
 const iniciar = vi.mocked(viajesApi.iniciar)
 const finalizar = vi.mocked(viajesApi.finalizar)
+const crear = vi.mocked(reservasApi.crear)
 
 const Vacia = { template: '<div />' }
 
@@ -60,6 +68,7 @@ async function montar(query = '') {
       { path: '/viajes/:id', name: 'viaje', component: DetalleViajeView },
       { path: '/viajes/:id/editar', name: 'viaje-editar', component: Vacia },
       { path: '/viajes', name: 'buscar', component: Vacia },
+      { path: '/reservas/:id/mapa', name: 'mapa-reserva', component: Vacia },
     ],
   })
   await router.push(`/viajes/v1${query}`)
@@ -106,6 +115,28 @@ describe('DetalleViajeView (HU-09: entrada a edición)', () => {
     const { wrapper } = await montar('?editado=1')
 
     expect(wrapper.text()).toContain('Cambios guardados.')
+  })
+})
+
+describe('DetalleViajeView (legado: viajes que quedaron en Borrador antes de quitar esa opción)', () => {
+  beforeEach(() => {
+    detalle.mockReset()
+    publicarBorrador.mockReset()
+  })
+
+  it('el dueño puede publicar un viaje que quedó en Borrador', async () => {
+    detalle.mockResolvedValue(viaje({ estado: 'Borrador' }))
+    publicarBorrador.mockResolvedValue(viaje({ estado: 'Programado' }))
+    const { wrapper } = await montar()
+
+    const boton = wrapper.findAll('button').find((b) => b.text() === 'Publicar ahora')
+    expect(boton).toBeTruthy()
+
+    await boton!.trigger('click')
+    await flushPromises()
+
+    expect(publicarBorrador).toHaveBeenCalledWith('v1')
+    expect(wrapper.findAll('button').find((b) => b.text() === 'Publicar ahora')).toBeUndefined()
   })
 })
 
@@ -156,5 +187,120 @@ describe('DetalleViajeView (HU-11: iniciar y finalizar viaje)', () => {
     const { wrapper } = await montar()
 
     expect(wrapper.findAll('button').find((b) => b.text() === 'Finalizar viaje')).toBeUndefined()
+  })
+})
+
+describe('DetalleViajeView (HU-07: apartar un lugar desde el detalle)', () => {
+  beforeEach(() => {
+    detalle.mockReset()
+    crear.mockReset()
+  })
+
+  it('al confirmarse la reserva, entra directo al mapa', async () => {
+    detalle.mockResolvedValue(viaje({ esPropietario: false }))
+    crear.mockResolvedValue({
+      id: 'r1',
+      folio: 'KAR-UTTT-2026-0001',
+      estado: 'Confirmada',
+      asientos: 1,
+      montoAporte: 40,
+      aportePagado: false,
+      creadoEn: '2026-12-01T00:00:00.000Z',
+    } as never)
+    const { wrapper, router } = await montar()
+
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(router.currentRoute.value.name).toBe('mapa-reserva')
+    expect(router.currentRoute.value.params.id).toBe('r1')
+  })
+
+  it('si la reserva queda pendiente, muestra el folio y vuelve a pedir el viaje', async () => {
+    detalle.mockResolvedValue(viaje({ esPropietario: false }))
+    crear.mockResolvedValue({
+      id: 'r2',
+      folio: 'KAR-UTTT-2026-0002',
+      estado: 'Pendiente',
+      asientos: 1,
+      montoAporte: 40,
+      aportePagado: false,
+      creadoEn: '2026-12-01T00:00:00.000Z',
+    } as never)
+    const { wrapper, router } = await montar()
+
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(router.currentRoute.value.query.folio).toBe('KAR-UTTT-2026-0002')
+    expect(detalle).toHaveBeenCalledTimes(2)
+  })
+
+  it('si otro pasajero se queda con el cupo, vuelve a pedir el viaje', async () => {
+    detalle.mockResolvedValue(viaje({ esPropietario: false }))
+    crear.mockRejectedValue(new ApiError(409, 'VIAJE_SIN_CUPO', 'Ya no hay cupo.'))
+    const { wrapper } = await montar()
+
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(detalle).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('DetalleViajeView: avisos y datos de la ruta', () => {
+  beforeEach(() => {
+    detalle.mockReset()
+  })
+
+  it('si el viaje no existe o falla la carga, muestra el error', async () => {
+    detalle.mockRejectedValue({ response: undefined })
+    const { wrapper } = await montar()
+
+    expect(wrapper.find('[role="alert"]').exists()).toBe(true)
+  })
+
+  it('al volver de publicar, celebra la publicación', async () => {
+    detalle.mockResolvedValue(viaje({ estado: 'Programado' }))
+    const { wrapper } = await montar('?publicado=1')
+
+    expect(wrapper.text()).toContain('¡Tu ruta ya está publicada en el campus UTTT!')
+  })
+
+  it('tras reservar y volver con folio, muestra la solicitud enviada', async () => {
+    detalle.mockResolvedValue(
+      viaje({
+        esPropietario: false,
+        miReserva: {
+          id: 'r2',
+          folio: 'KAR-UTTT-2026-0002',
+          estado: 'Pendiente',
+          asientos: 1,
+          montoAporte: 40,
+        } as never,
+      }),
+    )
+    const { wrapper } = await montar('?folio=KAR-UTTT-2026-0002')
+
+    expect(wrapper.text()).toContain('Solicitud enviada. Tu folio es KAR-UTTT-2026-0002.')
+  })
+
+  it('muestra las paradas intermedias del itinerario', async () => {
+    detalle.mockResolvedValue(viaje({ paradas: [{ orden: 1, nombre: 'El Crucero' }] }))
+    const { wrapper } = await montar()
+
+    expect(wrapper.text()).toContain('El Crucero')
+  })
+
+  it('con una reserva confirmada, ofrece ver la ubicación en tiempo real', async () => {
+    detalle.mockResolvedValue(
+      viaje({
+        esPropietario: false,
+        miReserva: { id: 'r3', estado: 'Confirmada', folio: 'KAR-UTTT-2026-0003' } as never,
+      }),
+    )
+    const { wrapper } = await montar()
+
+    expect(wrapper.text()).toContain('Ver Ubicación y Mapa en Tiempo Real')
   })
 })

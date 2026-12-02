@@ -210,6 +210,37 @@ describe('PerfilView (P13-P15)', () => {
     expect(texto).toContain('4 Pasajeros + Conductor')
   })
 
+  it('HU-17: al registrar su vehículo, vuelve a cargar el perfil ya como conductor', async () => {
+    const obtenerPerfil = vi.fn<() => ReturnType<typeof perfil>>(() => perfil('Pasajero'))
+    instalarApiFalsa([
+      ['/perfil', obtenerPerfil],
+      ['/perfil/historial', pagina(historial)],
+      ['/perfil/calificaciones', reputacion],
+      ['/calificaciones/pendientes', pendientes],
+      ['/vehiculos', vehiculo],
+    ])
+    const { wrapper } = await montar(PerfilView, {
+      ruta: '/perfil',
+      nombre: 'perfil',
+      rol: 'Pasajero',
+    })
+
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Quiero ser conductor')!
+      .trigger('click')
+    const inputs = wrapper.findAll('input')
+    await inputs[0]!.setValue('Nissan Versa')
+    await inputs[1]!.setValue('HNX421BCD')
+    await inputs[2]!.setValue('Gris')
+    await inputs[3]!.setValue('2020')
+    await wrapper.get('select').setValue('3')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(obtenerPerfil).toHaveBeenCalledTimes(2)
+  })
+
   describe('HU-12 · Credenciales UTTT', () => {
     async function abrirCredenciales(extra: MapaApi) {
       instalarApiFalsa(base(extra))
@@ -290,6 +321,14 @@ describe('PerfilView (P13-P15)', () => {
     expect(wrapper.find('[role="alert"]').exists()).toBe(true)
   })
 
+  it('muestra el error del historial de viajes sin afectar el resto del perfil', async () => {
+    instalarApiFalsa(base([['/perfil/historial', errorApi(500, 'ERROR_SERVIDOR')]]))
+    const { wrapper } = await abrir()
+
+    expect(wrapper.find('[role="alert"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('Carlos Mendoza López')
+  })
+
   it('muestra el error de reputación y de credenciales', async () => {
     instalarApiFalsa(
       base([
@@ -366,6 +405,29 @@ describe('PerfilView (P13-P15)', () => {
     expect(document.body.querySelector('[role="dialog"]')).toBeNull()
   })
 
+  it('el diálogo de evaluar se cierra con el botón ✕ o tocando fuera', async () => {
+    instalarApiFalsa(base())
+    const { wrapper } = await abrir()
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Evaluar compañero')!
+      .trigger('click')
+    await flushPromises()
+
+    document.body.querySelector<HTMLButtonElement>('[aria-label="Cerrar"]')!.click()
+    await flushPromises()
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Evaluar compañero')!
+      .trigger('click')
+    await flushPromises()
+    document.body.querySelector<HTMLElement>('.fixed.inset-0')!.click()
+    await flushPromises()
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+  })
+
   describe('HU-13 · Notificaciones push', () => {
     afterEach(() => {
       Reflect.deleteProperty(navigator, 'serviceWorker')
@@ -400,6 +462,16 @@ describe('PerfilView (P13-P15)', () => {
       await flushPromises()
 
       expect(wrapper.text()).toContain('Desactivar notificaciones')
+    })
+
+    it('con los permisos bloqueados, invita a activarlos desde el navegador', async () => {
+      instalarNavegadorConPush()
+      ;(window.Notification as unknown as { permission: string }).permission = 'denied'
+      instalarApiFalsa(base())
+      const { wrapper } = await abrir()
+      await pestana(wrapper, 'Credenciales UTTT')
+
+      expect(wrapper.text()).toContain('Bloqueaste los permisos de notificaciones')
     })
 
     it('si el backend no tiene VAPID configurada, muestra el error sin suscribirse', async () => {
