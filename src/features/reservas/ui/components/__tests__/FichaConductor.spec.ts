@@ -24,10 +24,16 @@ describe('FichaConductor', () => {
 
   it('con calificaciones, muestra el promedio y el conteo en singular y en plural', () => {
     const unaCalificacion = mount(FichaConductor, {
-      props: { conductor: conductor({ calificacion: 5, totalCalificaciones: 1 }), esPasajero: false },
+      props: {
+        conductor: conductor({ calificacion: 5, totalCalificaciones: 1 }),
+        esPasajero: false,
+      },
     })
     const variasCalificaciones = mount(FichaConductor, {
-      props: { conductor: conductor({ calificacion: 4.567, totalCalificaciones: 8 }), esPasajero: false },
+      props: {
+        conductor: conductor({ calificacion: 4.567, totalCalificaciones: 8 }),
+        esPasajero: false,
+      },
     })
 
     expect(unaCalificacion.text()).toContain('★ 5.0')

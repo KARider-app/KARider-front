@@ -307,7 +307,13 @@ describe('DetalleViajeView: avisos y datos de la ruta', () => {
   it('cuando el punto de partida tiene descripción, la muestra', async () => {
     detalle.mockResolvedValue(
       viaje({
-        puntoEncuentro: { id: 1, nombre: 'Entrada UTTT', descripcion: 'Junto a la caseta', latitud: 0, longitud: 0 },
+        puntoEncuentro: {
+          id: 1,
+          nombre: 'Entrada UTTT',
+          descripcion: 'Junto a la caseta',
+          latitud: 0,
+          longitud: 0,
+        },
       }),
     )
     const { wrapper } = await montar()
@@ -317,7 +323,15 @@ describe('DetalleViajeView: avisos y datos de la ruta', () => {
 
   it('cuando el vehículo no está verificado, no muestra la insignia', async () => {
     detalle.mockResolvedValue(
-      viaje({ vehiculo: { modelo: 'Versa', color: 'Azul', anio: 2022, placas: 'HNX-421-C', verificado: false } }),
+      viaje({
+        vehiculo: {
+          modelo: 'Versa',
+          color: 'Azul',
+          anio: 2022,
+          placas: 'HNX-421-C',
+          verificado: false,
+        },
+      }),
     )
     const { wrapper } = await montar()
 

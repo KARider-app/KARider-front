@@ -125,21 +125,21 @@ describe('apiClient: renovación automática (HU-03)', () => {
     const refresh = vi.spyOn(axios, 'post').mockResolvedValue({
       data: { accessToken: 'nuevo', refreshToken: 'refresh-2' },
     })
-    const adaptador = vi.fn<
-      (config: InternalAxiosRequestConfig) => Promise<AxiosResponse>
-    >(async (config) => {
-      if (config.headers.Authorization === 'Bearer nuevo') {
-        return { data: { ok: true }, status: 200, statusText: 'OK', headers: {}, config }
-      }
-      const response = {
-        data: { status: 401, code: 'AUTH_TOKEN_REQUERIDO' },
-        status: 401,
-        statusText: 'Unauthorized',
-        headers: new AxiosHeaders(),
-        config,
-      }
-      throw new AxiosError('401', 'ERR_BAD_REQUEST', config, null, response)
-    })
+    const adaptador = vi.fn<(config: InternalAxiosRequestConfig) => Promise<AxiosResponse>>(
+      async (config) => {
+        if (config.headers.Authorization === 'Bearer nuevo') {
+          return { data: { ok: true }, status: 200, statusText: 'OK', headers: {}, config }
+        }
+        const response = {
+          data: { status: 401, code: 'AUTH_TOKEN_REQUERIDO' },
+          status: 401,
+          statusText: 'Unauthorized',
+          headers: new AxiosHeaders(),
+          config,
+        }
+        throw new AxiosError('401', 'ERR_BAD_REQUEST', config, null, response)
+      },
+    )
     apiClient.defaults.adapter = adaptador
 
     const respuesta = await apiClient.get('/catalogos')

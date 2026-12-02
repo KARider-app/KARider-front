@@ -66,9 +66,7 @@ describe('useNotificacionesPush (HU-13)', () => {
 
   it('si el usuario rechaza el permiso, no consulta la clave pública ni se suscribe', async () => {
     instalarNavegadorConPush()
-    ;(window.Notification.requestPermission as ReturnType<typeof vi.fn>).mockResolvedValue(
-      'denied',
-    )
+    ;(window.Notification.requestPermission as ReturnType<typeof vi.fn>).mockResolvedValue('denied')
 
     const wrapper = mount(Anfitrion)
     await wrapper.vm.activar()
