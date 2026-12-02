@@ -111,6 +111,39 @@ describe('servidor estático de producción (deploy/)', () => {
     expect((await pedir('/%E0%A4%A')).estado).toBe(400)
   })
 
+  it('si el archivo desaparece tras indexarse, corta la conexión sin tumbar el servidor', async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'karider-fantasma-'))
+    fs.writeFileSync(path.join(tmp, 'fantasma.js'), 'x'.repeat(10))
+    const servidor2 = http.createServer(crearManejador(tmp))
+    await new Promise<void>((ok) => servidor2.listen(0, '127.0.0.1', ok))
+    const puerto2 = (servidor2.address() as AddressInfo).port
+    // Se borra después de indexarse (al arrancar) y antes de la petición: simula la carrera real.
+    fs.rmSync(path.join(tmp, 'fantasma.js'))
+
+    // El servidor corta la conexión abruptamente (res.destroy()): el cliente nunca recibe
+    // el cuerpo completo, ya sea por un error de socket o por un cierre sin "end".
+    const cortadaSinDatos = await new Promise<boolean>((resolve) => {
+      const req = http.request(
+        { host: '127.0.0.1', port: puerto2, path: '/fantasma.js' },
+        (res) => {
+          let recibido = 0
+          res.on('data', (d: Buffer) => (recibido += d.length))
+          res.on('close', () => resolve(recibido === 0))
+          res.on('end', () => resolve(false))
+        },
+      )
+      req.on('error', () => resolve(true))
+      req.end()
+    })
+
+    expect(cortadaSinDatos).toBe(true)
+
+    await new Promise((ok) => servidor2.close(ok))
+    // El servidor sigue sirviendo después del error.
+    expect((await pedir('/assets/app-123.js')).estado).toBe(200)
+    fs.rmSync(tmp, { recursive: true, force: true })
+  })
+
   it('solo acepta GET y HEAD', async () => {
     const post = await pedir('/', 'POST')
     expect(post.estado).toBe(405)

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
+import { aFechaInput, sumarDias } from '@/core/utils/fechas'
 import {
   errorApi,
   instalarApiFalsa,
@@ -198,5 +199,46 @@ describe('PublicarRutaPaso1View (HU-04)', () => {
     const { wrapper } = await abrir()
     expect(wrapper.text()).toContain('Aún no tienes un vehículo registrado')
     expect(wrapper.text()).toContain('No pudimos cargar los puntos de encuentro.')
+  })
+
+  it('si falla la carga de vehículos, muestra el error', async () => {
+    instalarApiFalsa([
+      ['/catalogos/puntos-encuentro', [punto]],
+      ['/vehiculos', errorApi(500, 'ERROR_SERVIDOR')],
+    ])
+    const { wrapper } = await abrir()
+
+    expect(wrapper.find('[role="alert"]').exists()).toBe(true)
+  })
+
+  it('llena la ruta completa y continúa al paso 2', async () => {
+    instalarApiFalsa([
+      ['/catalogos/puntos-encuentro', [punto]],
+      ['/vehiculos', [vehiculo]],
+      [
+        '/mapas/lugares',
+        [{ nombre: 'Centro', direccion: 'Centro de Tula', latitud: 20.05, longitud: -99.34 }],
+      ],
+    ])
+    const { wrapper, router } = await abrir()
+
+    await wrapper.get('select').setValue('1')
+    await wrapper.get('input[placeholder="Ej. Plaza Galerías Pachuca"]').setValue('Centro de Tula')
+    await wrapper.get('input[placeholder="Ej. Plaza Galerías Pachuca"]').trigger('blur')
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text().includes('Buscar lugar'))!
+      .trigger('click')
+    await flushPromises()
+    await wrapper.get('button.lugar').trigger('click')
+    await wrapper.get('input[placeholder="Ej. Crucero de Tlahuelilpan"]').setValue('El Crucero')
+    await wrapper.get('button[aria-label="Agregar parada"]').trigger('click')
+    await wrapper.get('input[type="date"]').setValue(aFechaInput(sumarDias(new Date(), 1)))
+    await wrapper.get('input[type="time"]').setValue('14:30')
+    await wrapper.get('input[type="radio"][value="2"]').setValue()
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(router.currentRoute.value.name).toBe('publicar-2')
   })
 })

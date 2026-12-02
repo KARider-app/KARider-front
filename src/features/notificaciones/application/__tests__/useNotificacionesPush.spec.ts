@@ -87,6 +87,22 @@ describe('useNotificacionesPush (HU-13)', () => {
     expect(wrapper.vm.suscrito).toBe(false)
   })
 
+  it('si desactivar falla (ej. sin conexión), expone el error sin desuscribirse', async () => {
+    const sub = suscripcionFalsa()
+    sub.unsubscribe.mockRejectedValue(new Error('sin conexión'))
+    instalarNavegadorConPush({ suscripcionInicial: sub })
+    cancelarSuscripcion.mockResolvedValue(undefined)
+
+    const wrapper = mount(Anfitrion)
+    await wrapper.vm.$nextTick()
+    await Promise.resolve()
+
+    await wrapper.vm.desactivar()
+
+    expect(wrapper.vm.error).not.toBeNull()
+    expect(wrapper.vm.suscrito).toBe(true)
+  })
+
   it('un error del backend al suscribir se expone como ApiError', async () => {
     instalarNavegadorConPush()
     clavePublica.mockResolvedValue({ publicKey: 'QVZQSUQtUFVCTElDLUtFWQ', habilitado: true })

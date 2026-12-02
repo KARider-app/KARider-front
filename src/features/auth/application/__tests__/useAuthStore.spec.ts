@@ -132,6 +132,17 @@ describe('useAuthStore · modo de uso (HU-17)', () => {
     expect(refrescarSesion).not.toHaveBeenCalled()
   })
 
+  it('con datos corruptos en localStorage, no restaura la sesión en vez de fallar', async () => {
+    localStorage.setItem('karider.usuario', '{esto no es JSON válido')
+    localStorage.setItem('karider.rt', 'refresh')
+
+    const auth = useAuthStore()
+    await auth.restaurar()
+
+    expect(auth.autenticado).toBe(false)
+    expect(refrescarSesion).not.toHaveBeenCalled()
+  })
+
   it('al cerrar sesión olvida el modo', () => {
     const auth = useAuthStore()
     auth.usuario = usuario('Conductor')

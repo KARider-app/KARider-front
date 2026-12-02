@@ -84,6 +84,18 @@ describe('useMisReservas (HU-15: consultar reservas sin conexión)', () => {
     expect(reservas.value[0]!.folio).toBe('KAR-UTTT-2026-000001')
   })
 
+  it('con una caché corrupta, la ignora en vez de fallar', async () => {
+    localStorage.setItem('karider.misReservas', '{esto no es JSON válido')
+    misReservas.mockRejectedValue(new ApiError(0, 'SIN_CONEXION', 'No hay conexión.'))
+    const { reservas, sinConexion, error, cargar } = useMisReservas()
+
+    await cargar()
+
+    expect(sinConexion.value).toBe(false)
+    expect(error.value).not.toBeNull()
+    expect(reservas.value).toHaveLength(0)
+  })
+
   it('sin conexión y sin caché previa, muestra el error normal', async () => {
     misReservas.mockRejectedValue(new ApiError(0, 'SIN_CONEXION', 'No hay conexión.'))
     const { reservas, sinConexion, error, cargar } = useMisReservas()
