@@ -41,11 +41,17 @@ const aPunto = (p: PuntoRuta): PuntoMapa => ({
   etiqueta: p.nombre,
 })
 
-const origen = computed(() => (ruta.value ? aPunto(ruta.value.origen) : null))
-const destino = computed(() => (ruta.value?.destino ? aPunto(ruta.value.destino) : null))
-const paradas = computed(() => ruta.value?.paradas.map(aPunto) ?? [])
+/** Puntos de la ruta; solo se usan dentro del bloque que ya la tiene cargada. */
+const puntos = computed(() => {
+  const { origen, destino, paradas } = ruta.value!
+  return {
+    origen: aPunto(origen),
+    destino: destino ? aPunto(destino) : null,
+    paradas: paradas.map(aPunto),
+  }
+})
 const urlGoogleMaps = computed(() =>
-  origen.value ? enlaceGoogleMaps(origen.value, destino.value, paradas.value) : null,
+  enlaceGoogleMaps(puntos.value.origen, puntos.value.destino, puntos.value.paradas),
 )
 </script>
 
@@ -70,12 +76,12 @@ const urlGoogleMaps = computed(() =>
 
     <p v-if="cargando && !ruta" class="px-4 pb-4 text-xs text-[#4B5563]">Cargando la ruta…</p>
 
-    <template v-if="ruta && origen">
+    <template v-if="ruta">
       <MapaRuta
         compacto
-        :punto-encuentro="origen"
-        :destino="destino"
-        :paradas="paradas"
+        :punto-encuentro="puntos.origen"
+        :destino="puntos.destino"
+        :paradas="puntos.paradas"
         :trazo="ruta.trazo"
       />
       <div class="px-4 py-2.5 flex items-center justify-between gap-2 text-[11px]">
@@ -85,7 +91,6 @@ const urlGoogleMaps = computed(() =>
           <template v-else>Línea recta de referencia (servicio de rutas no disponible).</template>
         </span>
         <a
-          v-if="urlGoogleMaps"
           :href="urlGoogleMaps"
           target="_blank"
           rel="noopener noreferrer"

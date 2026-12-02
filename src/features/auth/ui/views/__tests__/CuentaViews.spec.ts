@@ -1,8 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { errorApi, instalarApiFalsa, montar } from '@/__tests__/apoyo/montaje'
+import { ApiError } from '@/core/http/apiError'
 import RecuperarContrasenaView from '../RecuperarContrasenaView.vue'
 import RegistroView from '../RegistroView.vue'
+import FormDatosPersonales from '../../components/FormDatosPersonales.vue'
+import FormVehiculo from '../../components/FormVehiculo.vue'
 import VerificarCorreoView from '../VerificarCorreoView.vue'
 
 afterEach(() => {
@@ -111,6 +114,61 @@ describe('RegistroView (HU-01)', () => {
 
     expect(wrapper.text()).toContain('Error ERROR_SERVIDOR')
   })
+
+  it('como conductor envía también los datos del auto', async () => {
+    const registrar = vi.fn<(url: string, cuerpo?: unknown) => unknown>(() => ({
+      usuarioId: 'u1',
+      correoInstitucional: 'ana@uttt.edu.mx',
+    }))
+    instalarApiFalsa([
+      ['/catalogos/carreras', [{ id: 1, nombre: 'Ing. en Software' }]],
+      ['/auth/registro', registrar],
+    ])
+    const { wrapper, router } = await montar(RegistroView, {
+      ruta: '/registro?rol=Conductor',
+      nombre: 'registro',
+    })
+
+    await llenarDatosPersonales(wrapper)
+    await escribir(wrapper, 'Modelo', 'Nissan Versa')
+    await escribir(wrapper, 'Placas', 'HNX421BCD')
+    await escribir(wrapper, 'Color', 'Gris')
+    await escribir(wrapper, 'Año', '2020')
+    await wrapper.findAll('select')[2]!.setValue('3')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(registrar).toHaveBeenCalledWith(
+      '/auth/registro',
+      expect.objectContaining({
+        vehiculo: expect.objectContaining({ modelo: 'Nissan Versa', placas: 'HNX421BCD' }),
+      }),
+    )
+    expect(router.currentRoute.value.name).toBe('verificar')
+  })
+
+  it('actualiza el formulario completo y el auto cuando los componentes emiten otro valor', async () => {
+    instalarApiFalsa([['/catalogos/carreras', []]])
+    const { wrapper } = await montar(RegistroView, {
+      ruta: '/registro?rol=Conductor',
+      nombre: 'registro',
+    })
+    const personales = wrapper.getComponent(FormDatosPersonales)
+    const auto = wrapper.getComponent(FormVehiculo)
+
+    auto.vm.$emit('update:modelValue', { ...auto.props('modelValue'), modelo: 'Aveo' })
+    await flushPromises()
+    expect(wrapper.getComponent(FormVehiculo).props('modelValue')).toMatchObject({ modelo: 'Aveo' })
+
+    personales.vm.$emit('update:modelValue', {
+      ...personales.props('modelValue'),
+      nombreCompleto: 'Ana',
+    })
+    await flushPromises()
+    expect(wrapper.getComponent(FormDatosPersonales).props('modelValue')).toMatchObject({
+      nombreCompleto: 'Ana',
+    })
+  })
 })
 
 describe('VerificarCorreoView (HU-01)', () => {
@@ -189,6 +247,45 @@ describe('VerificarCorreoView (HU-01)', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(router.currentRoute.value.name).toBe('login')
+  })
+
+  it('no reenvía el código si el correo no es válido', async () => {
+    const reenviar = vi.fn<() => unknown>()
+    instalarApiFalsa([['/auth/reenviar-codigo', reenviar]])
+    const { wrapper } = await montar(VerificarCorreoView, {
+      ruta: '/verificar-correo',
+      nombre: 'verificar',
+    })
+
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text().includes('Reenviar código'))!
+      .trigger('click')
+    await flushPromises()
+
+    expect(reenviar).not.toHaveBeenCalled()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(true)
+  })
+
+  it('si la API pide esperar para reenviar, muestra la cuenta regresiva', async () => {
+    instalarApiFalsa([
+      [
+        '/auth/reenviar-codigo',
+        new ApiError(429, 'LIMITE_SOLICITUDES_EXCEDIDO', 'Espera un momento.', {}, undefined, 30),
+      ],
+    ])
+    const { wrapper } = await montar(VerificarCorreoView, {
+      ruta: '/verificar-correo?correo=ana@uttt.edu.mx',
+      nombre: 'verificar',
+    })
+
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text().includes('Reenviar código'))!
+      .trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Reenviar código en 30')
   })
 })
 

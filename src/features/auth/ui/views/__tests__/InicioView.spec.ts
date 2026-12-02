@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 import { montar } from '@/__tests__/apoyo/montaje'
 import { useAuthStore } from '../../../application/useAuthStore'
 import InicioView from '../InicioView.vue'
@@ -48,5 +49,21 @@ describe('InicioView', () => {
   it('HU-17: el pasajero sin vehículo no tiene botón para cambiar de modo', async () => {
     const { wrapper } = await abrir('Pasajero')
     expect(wrapper.find('button[aria-label^="Modo"]').exists()).toBe(false)
+  })
+
+  it('con foto de perfil la muestra en lugar de las iniciales', async () => {
+    const { wrapper, auth } = await montar(InicioView, {
+      ruta: '/',
+      nombre: 'inicio',
+      rol: 'Pasajero',
+    })
+    expect(wrapper.text()).toContain('CM')
+
+    auth.usuario = { ...auth.usuario!, fotoUrl: 'https://cdn.ejemplo/foto.jpg' }
+    await flushPromises()
+
+    expect(wrapper.get('img[alt="Carlos Mendoza López"]').attributes('src')).toBe(
+      'https://cdn.ejemplo/foto.jpg',
+    )
   })
 })

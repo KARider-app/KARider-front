@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { defineComponent, h, type Component } from 'vue'
+import { mount } from '@vue/test-utils'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import { montar, usuario } from '@/__tests__/apoyo/montaje'
 import BottomNav from '../BottomNav.vue'
 import TopNav from '../TopNav.vue'
@@ -79,5 +81,25 @@ describe('Barras de navegación', () => {
     expect(wrapper.get('img[alt="Carlos Mendoza López"]').attributes('src')).toBe(
       'https://example.com/foto.png',
     )
+  })
+
+  it('en una ruta sin nombre ninguna opción queda marcada como activa', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/sin-nombre', component: { template: '<div />' } },
+        ...['login', 'registro', 'buscar', 'mis-reservas', 'perfil', 'publicar-1', 'inicio'].map(
+          (name) => ({ path: `/${name}`, name, component: { template: '<div />' } }),
+        ),
+      ],
+    })
+    await router.push('/sin-nombre')
+    const wrapper = mount(TopNav, {
+      props: { autenticado: true, esConductor: false, usuario: usuario('Pasajero') },
+      global: { plugins: [router] },
+    })
+
+    expect(wrapper.text()).toContain('Salir')
+    expect(wrapper.findAll('a').some((a) => a.classes().includes('bg-[#0284C7]'))).toBe(false)
   })
 })

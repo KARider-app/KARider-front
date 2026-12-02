@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { diferida } from '@/__tests__/apoyo/diferida'
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, ref } from 'vue'
 import { errorApi, instalarApiFalsa } from '@/__tests__/apoyo/montaje'
@@ -265,5 +266,22 @@ describe('DestinoEnMapa (HU-22)', () => {
       .trigger('click')
 
     expect(wrapper.get('.mapa-falso').attributes('data-lat')).toBe('20.05')
+  })
+
+  it('si la búsqueda falla después de cambiar el texto, no muestra el error de la anterior', async () => {
+    const peticion = diferida<never>()
+    vi.spyOn(apiClient, 'get').mockReturnValue(peticion.promesa)
+    const { wrapper } = montar({ destino: 'Tula' })
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Buscar lugar')!
+      .trigger('click')
+
+    await wrapper.get('input').setValue('Pachuca')
+    peticion.rechazar(errorApi(500, 'ERROR_SERVIDOR'))
+    await flushPromises()
+
+    expect(wrapper.findAll('button').some((b) => b.text() === 'Buscar lugar')).toBe(true)
+    expect(wrapper.find('[role="status"]').exists()).toBe(false)
   })
 })

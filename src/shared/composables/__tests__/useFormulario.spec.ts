@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { diferida } from '@/__tests__/apoyo/diferida'
 import { z } from 'zod'
 import { ApiError } from '@/core/http/apiError'
 import { useFormulario } from '../useFormulario'
@@ -40,5 +41,25 @@ describe('useFormulario', () => {
     const interno = new ApiError(500, 'ERROR_INTERNO', 'Error')
     await f.enviar(() => Promise.reject(interno))
     expect(f.errorGeneral.value).toBe(interno)
+  })
+
+  it('ignora los campos que la API marca sin mensaje', () => {
+    const f = useFormulario(z.object({ a: z.string() }), { a: '' })
+    f.aplicarErrorApi(new ApiError(400, 'X', 'Detalle', { a: ['Falta'], b: [] }))
+    expect(f.errores.value).toEqual({ a: 'Falta' })
+  })
+
+  it('un segundo envío mientras el primero sigue en curso no hace nada', async () => {
+    const f = useFormulario(z.object({ a: z.string() }), { a: 'x' })
+    const peticion = diferida<void>()
+    const accion = vi.fn<() => Promise<void>>(() => peticion.promesa)
+
+    const primero = f.enviar(accion)
+    await f.enviar(accion)
+    expect(accion).toHaveBeenCalledTimes(1)
+
+    peticion.resolver()
+    await primero
+    expect(f.enviando.value).toBe(false)
   })
 })

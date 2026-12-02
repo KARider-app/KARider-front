@@ -119,4 +119,14 @@ describe('useDetalleViaje (P11)', () => {
       expect(finalizando.value).toBe(false)
     })
   })
+
+  it('sin un viaje cargado, iniciar y finalizar no llaman a la API', async () => {
+    const { iniciarViaje, finalizarViaje } = useDetalleViaje()
+
+    await iniciarViaje()
+    await finalizarViaje()
+
+    expect(viajesApi.iniciar).not.toHaveBeenCalled()
+    expect(viajesApi.finalizar).not.toHaveBeenCalled()
+  })
 })

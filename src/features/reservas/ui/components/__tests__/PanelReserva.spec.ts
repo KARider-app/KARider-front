@@ -113,4 +113,12 @@ describe('PanelReserva (HU-07)', () => {
     expect(wrapper.text()).toContain('Ya no hay asientos disponibles.')
     expect(wrapper.find('form').exists()).toBe(false)
   })
+
+  it('con un solo lugar libre no deja elegir dos asientos', () => {
+    const wrapper = mount(PanelReserva, { props: { viaje: viaje({ asientosDisponibles: 1 }) } })
+
+    const dos = wrapper.get('input[type="radio"][value="2"]')
+    expect(dos.attributes('disabled')).toBeDefined()
+    expect(dos.element.closest('label')!.className).toContain('cursor-not-allowed')
+  })
 })

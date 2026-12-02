@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import fs from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
@@ -43,6 +43,7 @@ beforeAll(async () => {
   fs.writeFileSync(path.join(sitio, 'index.html'), '<html>KARider</html>')
   fs.writeFileSync(path.join(sitio, 'assets', 'app-123.js'), 'console.log(1)')
   fs.writeFileSync(path.join(sitio, 'sw.js'), '// service worker')
+  fs.writeFileSync(path.join(sitio, 'datos.desconocido'), 'x')
   fs.writeFileSync(path.join(sitio, 'server.js'), '// privado')
   fs.writeFileSync(path.join(sitio, 'package.json'), '{}')
   fs.writeFileSync(path.join(base, 'secreto.txt'), 'SECRETO')
@@ -159,7 +160,12 @@ describe('servidor estático de producción (deploy/)', () => {
 describe('utilidades del servidor', () => {
   it('indexa solo archivos públicos', () => {
     const indice = indexarArchivos(sitio)
-    expect([...indice.keys()].sort()).toEqual(['/assets/app-123.js', '/index.html', '/sw.js'])
+    expect([...indice.keys()].sort()).toEqual([
+      '/assets/app-123.js',
+      '/datos.desconocido',
+      '/index.html',
+      '/sw.js',
+    ])
   })
 
   it('decodifica la ruta o devuelve null si no es válida', () => {
@@ -188,5 +194,18 @@ describe('utilidades del servidor', () => {
     await new Promise((ok) => otro.close(ok))
     fs.rmSync(vacio, { recursive: true, force: true })
     expect(estado).toBe(404)
+  })
+
+  it('entrega como descarga genérica un archivo de tipo desconocido', async () => {
+    const r = await pedir('/datos.desconocido')
+    expect(r.estado).toBe(200)
+    expect(r.cabeceras['content-type']).toBe('application/octet-stream')
+  })
+
+  it('no publica lo que no es un archivo ni una carpeta (enlaces, sockets)', () => {
+    const entrada = { name: 'enlace', isDirectory: () => false, isFile: () => false }
+    const leer = vi.spyOn(fs, 'readdirSync').mockReturnValue([entrada] as never)
+    expect(indexarArchivos('/sitio').size).toBe(0)
+    leer.mockRestore()
   })
 })

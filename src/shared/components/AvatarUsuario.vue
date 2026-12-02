@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import { ShieldCheck } from 'lucide-vue-next'
+import { iniciales } from '@/core/utils/formato'
 
 /** Foto del usuario (o sus iniciales) con la insignia verde de verificado UTTT. */
-const props = withDefaults(
+withDefaults(
   defineProps<{
     nombre: string
     fotoUrl?: string | null
@@ -19,15 +19,6 @@ const props = withDefaults(
     verificado: true,
     claseInsignia: 'w-2.5 h-2.5',
   },
-)
-
-const iniciales = computed(() =>
-  props.nombre
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase())
-    .join(''),
 )
 </script>
 
@@ -47,7 +38,7 @@ const iniciales = computed(() =>
       role="img"
       :aria-label="nombre"
     >
-      {{ iniciales }}
+      {{ iniciales(nombre) }}
     </div>
     <div v-if="verificado" class="absolute -bottom-1 -right-1 bg-emerald-500 rounded-full p-0.5">
       <ShieldCheck class="text-white" :class="claseInsignia" aria-hidden="true" />

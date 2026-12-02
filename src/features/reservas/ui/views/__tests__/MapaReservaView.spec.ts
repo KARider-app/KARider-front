@@ -312,4 +312,45 @@ describe('MapaReservaView (HU-08)', () => {
     const { wrapper } = await abrir()
     expect(wrapper.text()).not.toContain('Enviar Mensaje')
   })
+
+  it('el aviso de folio copiado desaparece solo', async () => {
+    vi.useFakeTimers()
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: vi.fn<(t: string) => Promise<void>>().mockResolvedValue() },
+    })
+    instalarApiFalsa(base())
+    const { wrapper } = await abrir()
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text().includes('KAR-UTTT-2026-9874'))!
+      .trigger('click')
+    await flushPromises()
+    const conAviso = wrapper.text()
+
+    vi.advanceTimersByTime(2500)
+    await flushPromises()
+
+    expect(conAviso).not.toBe(wrapper.text())
+    vi.useRealTimers()
+  })
+
+  it('al salir de la pantalla no vuelve a pedir una reserva sin identificador', async () => {
+    const pedir = vi.fn<() => unknown>(() => reserva())
+    instalarApiFalsa(base([['/reservas/r1', pedir]]))
+    const { router } = await abrir()
+
+    await router.push('/perfil')
+    await flushPromises()
+
+    expect(pedir).toHaveBeenCalledTimes(1)
+  })
+
+  it('mientras el servicio de rutas no ubica el destino, ofrece llegar solo al punto', async () => {
+    instalarApiFalsa(base([['/viajes/v1/ruta', { ...ruta, destino: null, paradas: [] }]]))
+    const { wrapper } = await abrir()
+
+    expect(wrapper.get('.mapa-falso').attributes('data-destino')).toBeUndefined()
+    expect(wrapper.find('a[href*="google.com/maps"]').exists()).toBe(true)
+  })
 })

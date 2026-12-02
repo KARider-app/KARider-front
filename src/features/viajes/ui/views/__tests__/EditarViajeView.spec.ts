@@ -215,4 +215,28 @@ describe('EditarViajeView (HU-09)', () => {
 
     expect(wrapper.text()).toContain('Ya no hay cupo suficiente.')
   })
+
+  it('con un solo asiento reservado lo dice en singular', async () => {
+    detalle.mockResolvedValue(viaje({ asientosDisponibles: 2 }))
+    const { wrapper } = await montar()
+
+    await wrapper.get('input[type="time"]').setValue('08:15')
+
+    expect(wrapper.text()).toContain('1 asiento reservado.')
+  })
+
+  it('marca las notas cuando la API las rechaza', async () => {
+    detalle.mockResolvedValue(viaje())
+    editar.mockRejectedValue(
+      new ApiError(400, 'VALIDACION_FALLIDA', 'Datos inválidos.', { notas: ['Notas muy largas.'] }),
+    )
+    const { wrapper } = await montar()
+    await wrapper.get('textarea').setValue('Otra nota')
+
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.get('textarea').classes()).toContain('border-red-300')
+    expect(wrapper.text()).toContain('Notas muy largas.')
+  })
 })

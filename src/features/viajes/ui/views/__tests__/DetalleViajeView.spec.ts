@@ -370,4 +370,15 @@ describe('DetalleViajeView: avisos y datos de la ruta', () => {
       expect(wrapper.find('form').exists()).toBe(true)
     })
   })
+
+  it('al salir de la pantalla no pide un viaje sin identificador', async () => {
+    detalle.mockResolvedValue(viaje())
+    const { router } = await montar()
+    detalle.mockClear()
+
+    await router.push('/')
+    await flushPromises()
+
+    expect(detalle).not.toHaveBeenCalled()
+  })
 })

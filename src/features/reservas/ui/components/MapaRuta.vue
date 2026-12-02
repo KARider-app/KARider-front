@@ -22,8 +22,7 @@ const props = defineProps<{
 }>()
 
 const contenedor = ref<HTMLDivElement | null>(null)
-let mapa: L.Map | null = null
-let capa: L.LayerGroup | null = null
+let lienzo: { mapa: L.Map; capa: L.LayerGroup } | null = null
 let observador: ResizeObserver | null = null
 let ajustado = false
 let teniaConductor = false
@@ -52,13 +51,14 @@ function marcador(p: PuntoMapa, clase: string, texto: string, tamano?: number) {
 }
 
 /** Ruta con borde oscuro y relleno azul, al estilo de los navegadores (Waze, Google Maps). */
-function lineaRuta(trazo: Vertice[]) {
-  L.polyline(trazo, { color: '#1e3a8a', weight: 10, opacity: 0.35, lineCap: 'round' }).addTo(capa!)
-  L.polyline(trazo, { color: '#2563eb', weight: 6, opacity: 0.95, lineCap: 'round' }).addTo(capa!)
+function lineaRuta(trazo: Vertice[], capa: L.LayerGroup) {
+  L.polyline(trazo, { color: '#1e3a8a', weight: 10, opacity: 0.35, lineCap: 'round' }).addTo(capa)
+  L.polyline(trazo, { color: '#2563eb', weight: 6, opacity: 0.95, lineCap: 'round' }).addTo(capa)
 }
 
+/** Se llama al montar y cuando cambian las props: el mapa ya existe en ambos casos. */
 function dibujar() {
-  if (!mapa || !capa) return
+  const { mapa, capa } = lienzo!
   capa.clearLayers()
 
   const origen = props.puntoEncuentro
@@ -66,7 +66,7 @@ function dibujar() {
   const trazo = props.trazo ?? []
 
   if (trazo.length > 1) {
-    lineaRuta(trazo)
+    lineaRuta(trazo, capa)
     puntos.push(...trazo)
   } else if (props.destino) {
     // Sin ruta por calles disponible: línea punteada de referencia entre encuentro y destino.
@@ -91,7 +91,7 @@ function dibujar() {
   }
 
   props.paradas?.forEach((p, i) => {
-    marcador(p, 'parada', String(i + 1), 24).addTo(capa!)
+    marcador(p, 'parada', String(i + 1), 24).addTo(capa)
     puntos.push([p.latitud, p.longitud])
   })
 
@@ -122,8 +122,8 @@ function dibujar() {
 }
 
 onMounted(() => {
-  if (!contenedor.value) return
-  mapa = L.map(contenedor.value, { zoomControl: false, attributionControl: true })
+  const elemento = contenedor.value!
+  const mapa = L.map(elemento, { zoomControl: false, attributionControl: true })
   // Zoom a la derecha, como en el mockup del mapa
   L.control.zoom({ position: 'topright' }).addTo(mapa)
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -135,14 +135,14 @@ onMounted(() => {
     crossOrigin: 'anonymous',
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
   }).addTo(mapa)
-  capa = L.layerGroup().addTo(mapa)
+  lienzo = { mapa, capa: L.layerGroup().addTo(mapa) }
   dibujar()
 
   // Si el contenedor cambia de tamaño (rotar el celular, layout de escritorio), Leaflet debe recalcular
   // qué mosaicos pedir; sin esto el mapa puede quedar en gris.
   if (typeof ResizeObserver !== 'undefined') {
-    observador = new ResizeObserver(() => mapa?.invalidateSize())
-    observador.observe(contenedor.value)
+    observador = new ResizeObserver(() => mapa.invalidateSize())
+    observador.observe(elemento)
   }
 })
 
@@ -162,9 +162,8 @@ watch(
 onBeforeUnmount(() => {
   observador?.disconnect()
   observador = null
-  mapa?.remove()
-  mapa = null
-  capa = null
+  lienzo?.mapa.remove()
+  lienzo = null
 })
 </script>
 

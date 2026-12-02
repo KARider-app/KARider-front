@@ -99,9 +99,9 @@ export function useMapaReserva() {
   /** La estimación es real (por calles) o de respaldo (línea recta a velocidad urbana). */
   const estimacionPorCalles = computed(() => llegada.value?.porCalles ?? false)
 
+  /** Solo se llama con la reserva ya cargada. */
   async function consultarUbicacion() {
-    const actual = reserva.value
-    if (!actual) return
+    const actual = reserva.value!
     try {
       const u = await viajesApi.ubicacion(actual.viaje.id)
       ubicacion.value = u
