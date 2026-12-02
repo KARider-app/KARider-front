@@ -46,6 +46,18 @@ describe('useAuthStore · modo de uso (HU-17)', () => {
   })
   afterEach(() => vi.restoreAllMocks())
 
+  it('sin rol elegido en el login, entra como pasajero', async () => {
+    vi.spyOn(authApi, 'login').mockResolvedValue(respuestaLogin('Pasajero'))
+    const auth = useAuthStore()
+    await auth.login({
+      correoInstitucional: 'carlos.mendoza@uttt.edu.mx',
+      password: 'Segura#2026',
+      recordarme: false,
+    })
+
+    expect(auth.modoActivo).toBe('Pasajero')
+  })
+
   it('un conductor que entra como pasajero usa la app como pasajero', async () => {
     vi.spyOn(authApi, 'login').mockResolvedValue(respuestaLogin('Conductor'))
     const auth = useAuthStore()
@@ -90,6 +102,18 @@ describe('useAuthStore · modo de uso (HU-17)', () => {
     expect(JSON.parse(localStorage.getItem('karider.usuario') ?? '{}').rol).toBe('Conductor')
   })
 
+  it('si ya era conductor, no vuelve a guardar el usuario al renovar la sesión', async () => {
+    refrescarSesion.mockResolvedValue('nuevo-token')
+    const auth = useAuthStore()
+    auth.usuario = usuario('Conductor')
+    const guardar = vi.spyOn(Storage.prototype, 'setItem')
+
+    await auth.convertirEnConductor()
+
+    expect(guardar).not.toHaveBeenCalledWith('karider.usuario', expect.anything())
+    expect(auth.modoConductor).toBe(true)
+  })
+
   it('toma el rol vigente que devuelve la API al renovar la sesión', () => {
     const auth = useAuthStore()
     auth.usuario = usuario('Pasajero')
@@ -120,6 +144,49 @@ describe('useAuthStore · modo de uso (HU-17)', () => {
 
     expect(auth.autenticado).toBe(true)
     expect(auth.modoActivo).toBe('Pasajero')
+  })
+
+  it('sin nada guardado, no restaura la sesión', async () => {
+    const auth = useAuthStore()
+    await auth.restaurar()
+
+    expect(auth.autenticado).toBe(false)
+    expect(refrescarSesion).not.toHaveBeenCalled()
+  })
+
+  it('al abrir la app recupera el modo conductor guardado', async () => {
+    refrescarSesion.mockResolvedValue('token')
+    localStorage.setItem('karider.usuario', JSON.stringify(usuario('Conductor')))
+    localStorage.setItem('karider.modo', 'Conductor')
+    localStorage.setItem('karider.rt', 'refresh')
+
+    const auth = useAuthStore()
+    await auth.restaurar()
+
+    expect(auth.modoActivo).toBe('Conductor')
+  })
+
+  it('si falla el refresh y ya no queda refresh token, cierra la sesión', async () => {
+    refrescarSesion.mockResolvedValue(null)
+    localStorage.setItem('karider.usuario', JSON.stringify(usuario('Conductor')))
+
+    const auth = useAuthStore()
+    await auth.restaurar()
+
+    expect(auth.autenticado).toBe(false)
+  })
+
+  it('sin conexión al refrescar, conserva la sesión porque el refresh token sigue local', async () => {
+    refrescarSesion.mockResolvedValue(null)
+    localStorage.setItem('karider.usuario', JSON.stringify(usuario('Conductor')))
+    localStorage.setItem('karider.modo', 'Conductor')
+    localStorage.setItem('karider.rt', 'refresh')
+
+    const auth = useAuthStore()
+    await auth.restaurar()
+
+    expect(auth.autenticado).toBe(true)
+    expect(auth.modoActivo).toBe('Conductor')
   })
 
   it('sin refresh token no restaura la sesión', async () => {
@@ -162,6 +229,18 @@ describe('useAuthStore · modo de uso (HU-17)', () => {
     await auth.logout()
 
     expect(desactivarPushLocal).toHaveBeenCalledOnce()
+    expect(auth.autenticado).toBe(false)
+  })
+
+  it('al cerrar sesión con un refresh token vigente, avisa a la API para revocarlo', async () => {
+    const logout = vi.spyOn(authApi, 'logout').mockResolvedValue(undefined as never)
+    vi.spyOn(authApi, 'login').mockResolvedValue(respuestaLogin('Conductor'))
+    const auth = useAuthStore()
+    await auth.login(datosLogin('Conductor'))
+
+    await auth.logout()
+
+    expect(logout).toHaveBeenCalledWith('r')
     expect(auth.autenticado).toBe(false)
   })
 

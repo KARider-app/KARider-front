@@ -115,6 +115,25 @@ describe('MapaReservaView (HU-08)', () => {
     expect(wrapper.text()).toContain('No pudimos copiarlo')
   })
 
+  it('al copiar dos veces seguidas, cancela el temporizador del toast anterior', async () => {
+    const limpiar = vi.spyOn(globalThis, 'clearTimeout')
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: vi.fn<(t: string) => Promise<void>>(() => Promise.resolve()) },
+      configurable: true,
+    })
+    instalarApiFalsa(base())
+    const { wrapper } = await abrir()
+    const boton = wrapper.get('button[aria-label^="Copiar folio"]')
+    await boton.trigger('click')
+    await flushPromises()
+    limpiar.mockClear()
+
+    await boton.trigger('click')
+    await flushPromises()
+
+    expect(limpiar).toHaveBeenCalled()
+  })
+
   it('espera la ubicación cuando el conductor aún no la comparte', async () => {
     instalarApiFalsa(
       base([['/viajes/v1/ubicacion', errorApi(404, 'VIAJE_UBICACION_NO_DISPONIBLE')]]),
@@ -227,5 +246,70 @@ describe('MapaReservaView (HU-08)', () => {
     const { wrapper } = await abrir()
     expect(wrapper.get('.mapa-falso').attributes('data-trazo')).toBe('0')
     expect(wrapper.text()).toContain('No pudimos cargar la ruta en este momento')
+  })
+
+  it('con más de un asiento, los pluraliza', async () => {
+    instalarApiFalsa(base([['/reservas/r1', reserva({ asientos: 2 })]]))
+    const { wrapper } = await abrir()
+    expect(wrapper.text()).toContain('2 asientos')
+  })
+
+  it('cuando el punto de encuentro no tiene descripción, no muestra ese párrafo', async () => {
+    instalarApiFalsa(
+      base([
+        [
+          '/reservas/r1',
+          reserva({
+            viaje: { ...reserva().viaje, puntoEncuentro: { ...punto, descripcion: '' } },
+          }),
+        ],
+      ]),
+    )
+    const { wrapper } = await abrir()
+    expect(wrapper.text()).not.toContain(punto.descripcion)
+  })
+
+  it('cuando el conductor todavía no tiene calificaciones, no muestra estrellas', async () => {
+    instalarApiFalsa(
+      base([
+        [
+          '/reservas/r1',
+          reserva({
+            viaje: {
+              ...reserva().viaje,
+              conductor: { ...reserva().viaje.conductor, calificacion: 0 },
+            },
+          }),
+        ],
+      ]),
+    )
+    const { wrapper } = await abrir()
+    expect(wrapper.text()).not.toContain('Conductor Verificado')
+  })
+
+  it('cuando el viaje no tiene placas registradas, no muestra ese bloque', async () => {
+    instalarApiFalsa(
+      base([['/reservas/r1', reserva({ viaje: { ...reserva().viaje, placas: null } })]]),
+    )
+    const { wrapper } = await abrir()
+    expect(wrapper.text()).not.toContain('Placas de auto')
+  })
+
+  it('cuando el conductor no tiene teléfono registrado, no muestra los botones de contacto', async () => {
+    instalarApiFalsa(
+      base([
+        [
+          '/reservas/r1',
+          reserva({
+            viaje: {
+              ...reserva().viaje,
+              conductor: { ...reserva().viaje.conductor, telefono: null },
+            },
+          }),
+        ],
+      ]),
+    )
+    const { wrapper } = await abrir()
+    expect(wrapper.text()).not.toContain('Enviar Mensaje')
   })
 })
