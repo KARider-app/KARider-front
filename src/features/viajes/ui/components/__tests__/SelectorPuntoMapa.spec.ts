@@ -128,6 +128,21 @@ describe('SelectorPuntoMapa (HU-22)', () => {
     expect(leaflet.pines[0]!.quitado).toBe(true)
   })
 
+  it('si el navegador soporta ResizeObserver, observa el contenedor del mapa', () => {
+    const observe = vi.fn<(el: Element) => void>()
+    class ResizeObserverFalso {
+      observe = observe
+      unobserve = vi.fn<(el: Element) => void>()
+      disconnect = vi.fn<() => void>()
+    }
+    vi.stubGlobal('ResizeObserver', ResizeObserverFalso)
+
+    montar({ latitud: null, longitud: null })
+
+    expect(observe).toHaveBeenCalledTimes(1)
+    vi.unstubAllGlobals()
+  })
+
   it('libera el mapa al salir de la pantalla', () => {
     const { wrapper } = montar({ latitud: null, longitud: null })
 

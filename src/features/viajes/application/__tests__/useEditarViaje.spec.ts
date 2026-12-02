@@ -1,8 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/core/http/apiError'
+import { aFechaInput, sumarDias } from '@/core/utils/fechas'
 import { viajesApi } from '../../api/viajesApi'
 import type { EditarViajeRequest, ViajeDetalle } from '../../domain/tipos'
 import { useEditarViaje } from '../useEditarViaje'
+
+// Debe quedar siempre dentro de la ventana "futura y dentro de los próximos 30 días".
+const FECHA_SALIDA_FUTURA = `${aFechaInput(sumarDias(new Date(), 2))}T20:30:00.000Z`
 
 vi.mock('../../api/viajesApi', () => ({
   viajesApi: {
@@ -33,7 +37,7 @@ function viaje(p: Partial<ViajeDetalle> = {}): ViajeDetalle {
     destinoLatitud: null,
     destinoLongitud: null,
     paradas: [{ orden: 1, nombre: 'Plaza Galerías' }],
-    fechaSalida: '2026-12-01T20:30:00.000Z',
+    fechaSalida: FECHA_SALIDA_FUTURA,
     gastoTotal: 160,
     aportePorAsiento: 40,
     asientosDisponibles: 1,

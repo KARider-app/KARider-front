@@ -248,6 +248,14 @@ describe('DestinoEnMapa (HU-22)', () => {
     expect(wrapper.find('.mapa-falso').exists()).toBe(true)
   })
 
+  it('avisa al salir del campo de texto para que se valide', async () => {
+    const { wrapper } = montar({ destino: 'Tula Centro' })
+
+    await wrapper.get('input').trigger('blur')
+
+    expect(wrapper.findComponent(DestinoEnMapa).emitted('validar')).toHaveLength(1)
+  })
+
   it('«Ver en el mapa» muestra la ubicación guardada de un viaje', async () => {
     const { wrapper } = montar({ destino: 'Tula Centro', latitud: 20.05, longitud: -99.34 })
 

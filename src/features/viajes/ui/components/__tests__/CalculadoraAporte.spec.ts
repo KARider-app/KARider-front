@@ -31,4 +31,12 @@ describe('CalculadoraAporte (HU-21)', () => {
     expect(wrapper.text()).toContain('$80 MXN')
     expect(wrapper.text()).toContain('Dividido entre 2 pasajeros')
   })
+
+  it('avisa al salir del campo para que se valide', async () => {
+    const wrapper = montar(150, 3)
+
+    await wrapper.get('input').trigger('blur')
+
+    expect(wrapper.emitted('validar')).toHaveLength(1)
+  })
 })

@@ -191,12 +191,6 @@ function continuar() {
           <span>Continuar</span>
           <ArrowRight class="w-4 h-4" aria-hidden="true" />
         </BaseButton>
-        <RouterLink
-          :to="{ name: 'borradores' }"
-          class="block w-full py-2 rounded-xl text-xs font-semibold text-center text-[#4B5563] hover:text-[#1D2D44]"
-        >
-          Ver mis borradores
-        </RouterLink>
       </div>
     </form>
   </main>

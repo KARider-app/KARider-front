@@ -83,6 +83,18 @@ describe('agruparRutasActivas (HU-24)', () => {
     ])
   })
 
+  it('con varias rutas en curso, también las ordena por hora de salida', () => {
+    const grupos = agruparRutasActivas(
+      [
+        ruta('tarde', '2026-11-28T17:30:00Z', 'EnCurso'),
+        ruta('temprano', '2026-11-28T16:00:00Z', 'EnCurso'),
+      ],
+      AHORA,
+    )
+
+    expect(grupos[0]!.rutas.map((r) => r.id)).toEqual(['temprano', 'tarde'])
+  })
+
   it('sin rutas activas no hay grupos', () => {
     expect(agruparRutasActivas([ruta('x', '2026-11-20T10:00:00Z', 'Completado')], AHORA)).toEqual(
       [],

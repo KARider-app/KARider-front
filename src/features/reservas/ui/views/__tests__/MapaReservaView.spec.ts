@@ -123,6 +123,14 @@ describe('MapaReservaView (HU-08)', () => {
     expect(wrapper.text()).toContain('Esperando la ubicación del conductor.')
   })
 
+  it('sin conexión al consultar la ubicación en vivo, avisa sin perder la reserva', async () => {
+    instalarApiFalsa(base([['/viajes/v1/ubicacion', errorApi(0, 'SIN_CONEXION')]]))
+    const { wrapper } = await abrir()
+
+    expect(wrapper.text()).toContain('Sin conexión, mostrando la última ubicación disponible.')
+    expect(wrapper.text()).toContain('¡Reserva Confirmada!')
+  })
+
   it('explica el estado de una reserva pendiente', async () => {
     instalarApiFalsa(base([['/reservas/r1', reserva({ estado: 'Pendiente' })]]))
     const { wrapper } = await abrir()

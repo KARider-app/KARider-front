@@ -4,19 +4,25 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { ApiError } from '@/core/http/apiError'
 import { useCatalogosStore } from '@/features/catalogos/application/useCatalogosStore'
+import { aFechaInput, sumarDias } from '@/core/utils/fechas'
 import { viajesApi } from '../../../api/viajesApi'
 import type { EditarViajeRequest, ViajeDetalle } from '../../../domain/tipos'
 import EditarViajeView from '../EditarViajeView.vue'
+
+// Debe quedar siempre dentro de la ventana "futura y dentro de los próximos 30 días".
+const FECHA_SALIDA_FUTURA = `${aFechaInput(sumarDias(new Date(), 2))}T20:30:00.000Z`
 
 vi.mock('../../../api/viajesApi', () => ({
   viajesApi: {
     detalle: vi.fn<(id: string) => Promise<ViajeDetalle>>(),
     editar: vi.fn<(id: string, p: EditarViajeRequest) => Promise<ViajeDetalle>>(),
+    buscarLugares: vi.fn<(texto: string) => Promise<unknown[]>>(),
   },
 }))
 
 const detalle = vi.mocked(viajesApi.detalle)
 const editar = vi.mocked(viajesApi.editar)
+const buscarLugares = vi.mocked(viajesApi.buscarLugares)
 
 const Vacia = { template: '<div />' }
 
@@ -39,7 +45,7 @@ function viaje(p: Partial<ViajeDetalle> = {}): ViajeDetalle {
     destinoLatitud: null,
     destinoLongitud: null,
     paradas: [],
-    fechaSalida: '2026-12-01T20:30:00.000Z',
+    fechaSalida: FECHA_SALIDA_FUTURA,
     gastoTotal: 160,
     aportePorAsiento: 40,
     asientosDisponibles: 1,
@@ -66,6 +72,7 @@ async function montar() {
   const catalogos = useCatalogosStore()
   catalogos.puntosEncuentro = [
     { id: 1, nombre: 'Entrada UTTT', descripcion: 'Caseta principal', latitud: 0, longitud: 0 },
+    { id: 2, nombre: 'Puerta Norte', descripcion: 'Junto a vigilancia', latitud: 0, longitud: 0 },
   ]
 
   const wrapper = mount(EditarViajeView, { global: { plugins: [router] } })
@@ -84,6 +91,15 @@ describe('EditarViajeView (HU-09)', () => {
     setActivePinia(createPinia())
     detalle.mockReset()
     editar.mockReset()
+    buscarLugares.mockReset()
+  })
+
+  it('si no se puede cargar el viaje, muestra el error', async () => {
+    detalle.mockRejectedValue(new ApiError(404, 'VIAJE_NO_ENCONTRADO', 'No existe.'))
+    const { wrapper } = await montar()
+
+    expect(wrapper.text()).toContain('No existe.')
+    expect(wrapper.find('form').exists()).toBe(false)
   })
 
   it('carga el viaje y muestra el formulario con los datos actuales', async () => {
@@ -136,6 +152,56 @@ describe('EditarViajeView (HU-09)', () => {
     expect(editar).toHaveBeenCalledWith('v1', expect.objectContaining({ destino: 'Nuevo destino' }))
     expect(router.currentRoute.value.name).toBe('viaje')
     expect(router.currentRoute.value.query.editado).toBe('1')
+  })
+
+  it('permite elegir un lugar exacto en el mapa para el destino', async () => {
+    detalle.mockResolvedValue(viaje())
+    editar.mockResolvedValue(viaje())
+    buscarLugares.mockResolvedValue([
+      { nombre: 'Centro', direccion: 'Centro de Tula', latitud: 20.05, longitud: -99.34 },
+    ])
+    const { wrapper } = await montar()
+
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text().includes('Buscar lugar'))!
+      .trigger('click')
+    await flushPromises()
+    await wrapper.get('button.lugar').trigger('click')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(editar).toHaveBeenCalledWith(
+      'v1',
+      expect.objectContaining({ destinoLatitud: 20.05, destinoLongitud: -99.34 }),
+    )
+  })
+
+  it('permite editar el punto de encuentro, la fecha, los asientos y el gasto total', async () => {
+    detalle.mockResolvedValue(viaje())
+    editar.mockResolvedValue(viaje())
+    const { wrapper } = await montar()
+
+    await wrapper.get('select').setValue('2')
+    await wrapper.get('input[placeholder="Ej. Plaza Galerías Pachuca"]').trigger('blur')
+    await wrapper.get('input[placeholder="Ej. Crucero de Tlahuelilpan"]').setValue('El Crucero')
+    await wrapper.get('button[aria-label="Agregar parada"]').trigger('click')
+    await wrapper.get('input[type="date"]').setValue(aFechaInput(sumarDias(new Date(), 3)))
+    await wrapper.get('input[type="radio"][value="2"]').setValue()
+    await wrapper.get('input[type="number"]').setValue(200)
+    await wrapper.get('input[type="number"]').trigger('blur')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(editar).toHaveBeenCalledWith(
+      'v1',
+      expect.objectContaining({
+        puntoEncuentroId: 2,
+        asientos: 2,
+        gastoTotal: 200,
+        paradas: ['El Crucero'],
+      }),
+    )
   })
 
   it('muestra el error general si la API rechaza el guardado', async () => {

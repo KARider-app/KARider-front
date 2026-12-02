@@ -23,6 +23,8 @@ vi.mock('@/features/viajes/api/viajesApi', () => ({
 
 const obtener = vi.mocked(reservasApi.obtener)
 const ruta = vi.mocked(viajesApi.ruta)
+const ubicacionApi = vi.mocked(viajesApi.ubicacion)
+const llegada = vi.mocked(viajesApi.llegada)
 
 function reserva(estadoViaje: 'Programado' | 'Cancelado' = 'Programado'): Reserva {
   return {
@@ -57,10 +59,13 @@ describe('useMapaReserva (HU-15: datos de la reserva sin conexión)', () => {
   beforeEach(() => {
     obtener.mockReset()
     ruta.mockReset()
+    ubicacionApi.mockReset()
+    llegada.mockReset()
     localStorage.clear()
   })
   afterEach(() => {
     vi.restoreAllMocks()
+    vi.useRealTimers()
   })
 
   it('guarda la reserva en caché al cargarla con éxito', async () => {
@@ -102,5 +107,97 @@ describe('useMapaReserva (HU-15: datos de la reserva sin conexión)', () => {
     expect(sinConexionDatos.value).toBe(false)
     expect(error.value?.code).toBe('SIN_CONEXION')
     expect(r.value).toBeNull()
+  })
+
+  describe('con un viaje activo: consulta y sondea la ubicación del conductor', () => {
+    it('sin conexión al pedir la ubicación, usa la última conocida en caché', async () => {
+      localStorage.setItem(
+        'karider.ubicacion.v1',
+        JSON.stringify({ latitud: 20.05, longitud: -99.3 }),
+      )
+      obtener.mockResolvedValue(reserva('Programado'))
+      ruta.mockRejectedValue(new Error('sin ruta'))
+      ubicacionApi.mockRejectedValue(new ApiError(0, 'SIN_CONEXION', 'No hay conexión.'))
+      const { ubicacion, sinConexion, esperandoConductor, error, cargar } = useMapaReserva()
+
+      await cargar('r1')
+
+      expect(sinConexion.value).toBe(true)
+      expect(esperandoConductor.value).toBe(false)
+      expect(error.value).toBeNull()
+      expect(ubicacion.value).toEqual({ latitud: 20.05, longitud: -99.3 })
+    })
+
+    it('con una caché de ubicación corrupta, no revienta y queda sin ubicación', async () => {
+      localStorage.setItem('karider.ubicacion.v1', '{esto no es JSON válido')
+      obtener.mockResolvedValue(reserva('Programado'))
+      ruta.mockRejectedValue(new Error('sin ruta'))
+      ubicacionApi.mockRejectedValue(new ApiError(0, 'SIN_CONEXION', 'No hay conexión.'))
+      const { ubicacion, sinConexion, cargar } = useMapaReserva()
+
+      await cargar('r1')
+
+      expect(sinConexion.value).toBe(true)
+      expect(ubicacion.value).toBeNull()
+    })
+
+    it('con una caché de reserva corrupta, no revienta y cae al error normal', async () => {
+      localStorage.setItem('karider.reserva.r1', '{esto no es JSON válido')
+      obtener.mockRejectedValue(new ApiError(0, 'SIN_CONEXION', 'No hay conexión.'))
+      const { reserva: r, error, cargar } = useMapaReserva()
+
+      await cargar('r1')
+
+      expect(r.value).toBeNull()
+      expect(error.value?.code).toBe('SIN_CONEXION')
+    })
+
+    it('con un error que no es de conexión ni de ubicación no disponible, lo muestra', async () => {
+      obtener.mockResolvedValue(reserva('Programado'))
+      ruta.mockRejectedValue(new Error('sin ruta'))
+      ubicacionApi.mockRejectedValue(new ApiError(500, 'ERROR_SERVIDOR', 'Error interno.'))
+      const { error, sinConexion, esperandoConductor, cargar } = useMapaReserva()
+
+      await cargar('r1')
+
+      expect(error.value?.code).toBe('ERROR_SERVIDOR')
+      expect(sinConexion.value).toBe(false)
+      expect(esperandoConductor.value).toBe(false)
+    })
+
+    it('mientras la pantalla está visible, vuelve a consultar cada INTERVALO_MS', async () => {
+      vi.useFakeTimers()
+      Object.defineProperty(document, 'hidden', { value: false, configurable: true })
+      obtener.mockResolvedValue(reserva('Programado'))
+      ruta.mockRejectedValue(new Error('sin ruta'))
+      llegada.mockRejectedValue(new Error('sin llegada'))
+      ubicacionApi.mockResolvedValue({ latitud: 20.05, longitud: -99.3 } as never)
+      const { cargar } = useMapaReserva()
+
+      await cargar('r1')
+      expect(ubicacionApi).toHaveBeenCalledTimes(1)
+
+      await vi.advanceTimersByTimeAsync(12_000)
+      expect(ubicacionApi).toHaveBeenCalledTimes(2)
+    })
+
+    it('con la pestaña oculta, no consulta pero sigue programando el siguiente intento', async () => {
+      vi.useFakeTimers()
+      obtener.mockResolvedValue(reserva('Programado'))
+      ruta.mockRejectedValue(new Error('sin ruta'))
+      llegada.mockRejectedValue(new Error('sin llegada'))
+      ubicacionApi.mockResolvedValue({ latitud: 20.05, longitud: -99.3 } as never)
+      const { cargar } = useMapaReserva()
+      await cargar('r1')
+      expect(ubicacionApi).toHaveBeenCalledTimes(1)
+
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+      await vi.advanceTimersByTimeAsync(12_000)
+      expect(ubicacionApi).toHaveBeenCalledTimes(1)
+
+      Object.defineProperty(document, 'hidden', { value: false, configurable: true })
+      await vi.advanceTimersByTimeAsync(12_000)
+      expect(ubicacionApi).toHaveBeenCalledTimes(2)
+    })
   })
 })
