@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   errorApi,
   instalarApiFalsa,
@@ -9,6 +9,7 @@ import {
 } from '@/__tests__/apoyo/montaje'
 import { flushPromises } from '@vue/test-utils'
 import { useAuthStore } from '@/features/auth/application/useAuthStore'
+import { apiClient } from '@/core/http/apiClient'
 import MisReservasView from '../MisReservasView.vue'
 
 const abrir = (rol: 'Pasajero' | 'Conductor') =>
@@ -155,5 +156,54 @@ describe('MisReservasView', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('Mapa de mis rutas')
+  })
+
+  describe('HU-26: paginado', () => {
+    const subir = vi.fn<(opciones?: unknown) => void>()
+    const siguiente = 'button[aria-label="Página siguiente"]'
+
+    beforeEach(() => {
+      subir.mockClear()
+      Element.prototype.scrollIntoView = subir
+    })
+
+    it('el pasajero ve sus reservas de 6 en 6 y al cambiar de página vuelve arriba', async () => {
+      instalarApiFalsa([
+        ['/reservas', { ...pagina([reserva({ asientos: 2 }), reserva({ id: 'r2' })]), total: 14 }],
+      ])
+      const { wrapper } = await abrir('Pasajero')
+      expect(wrapper.text()).toContain('2 asientos')
+      expect(wrapper.text()).toContain('1 asiento ·')
+      expect(wrapper.get('[role="status"]').text()).toBe('Mostrando 1–6 de 14 reservas')
+
+      await wrapper.get(siguiente).trigger('click')
+      await flushPromises()
+
+      const paginas = vi
+        .mocked(apiClient.get)
+        .mock.calls.map(([, o]) => o!.params as { pagina: number; tamanoPagina: number })
+      expect(paginas[paginas.length - 1]).toMatchObject({ pagina: 2, tamanoPagina: 6 })
+      expect(subir).toHaveBeenCalledTimes(1)
+    })
+
+    it('el conductor ve sus rutas activas de 6 en 6', async () => {
+      const rutas = Array.from({ length: 8 }, (_, i) =>
+        viajeResumen(`v${i}`, {
+          destino: `Destino ${i}`,
+          fechaSalida: new Date(Date.now() + (i + 1) * 86_400_000).toISOString(),
+        }),
+      )
+      instalarApiFalsa([['/viajes/publicados', pagina(rutas)]])
+      const { wrapper } = await abrir('Conductor')
+      expect(wrapper.text()).toContain('Destino 5')
+      expect(wrapper.text()).not.toContain('Destino 6')
+
+      await wrapper.get(siguiente).trigger('click')
+
+      expect(wrapper.text()).toContain('Destino 7')
+      expect(wrapper.text()).not.toContain('Destino 5')
+      expect(wrapper.get('[role="status"]').text()).toBe('Mostrando 7–8 de 8 rutas')
+      expect(subir).toHaveBeenCalledTimes(1)
+    })
   })
 })

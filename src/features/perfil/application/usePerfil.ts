@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { comoApiError, type ApiError } from '@/core/http/apiError'
+import { useListaPaginada } from '@/shared/composables/useListaPaginada'
 import { perfilApi } from '../api/perfilApi'
 import type {
   CalificacionPendiente,
@@ -17,10 +18,10 @@ export function usePerfil() {
   const cargandoPerfil = ref(false)
   const errorPerfil = ref<ApiError | null>(null)
 
-  const historial = ref<HistorialItem[]>([])
-  const cargandoHistorial = ref(false)
-  const errorHistorial = ref<ApiError | null>(null)
   const filtroRol = ref<FiltroRolHistorial>('Todos')
+  const historial = useListaPaginada<HistorialItem>((pagina) =>
+    perfilApi.historial(filtroRol.value, pagina),
+  )
 
   const reputacion = ref<Reputacion | null>(null)
   const cargandoReputacion = ref(false)
@@ -44,24 +45,18 @@ export function usePerfil() {
     }
   }
 
-  async function cargarHistorial(rol: FiltroRolHistorial = filtroRol.value) {
+  /** HU-26: al cambiar de filtro se empieza en la primera página. */
+  function cargarHistorial(rol: FiltroRolHistorial) {
     filtroRol.value = rol
-    cargandoHistorial.value = true
-    errorHistorial.value = null
-    try {
-      historial.value = (await perfilApi.historial(rol)).items
-    } catch (e) {
-      errorHistorial.value = comoApiError(e)
-    } finally {
-      cargandoHistorial.value = false
-    }
+    return historial.cargar(1)
   }
 
-  async function cargarReputacion() {
+  /** HU-26: `pagina` es la de las reseñas; el promedio y las etiquetas no cambian. */
+  async function cargarReputacion(pagina = 1) {
     cargandoReputacion.value = true
     errorReputacion.value = null
     try {
-      reputacion.value = await perfilApi.calificaciones()
+      reputacion.value = await perfilApi.calificaciones(pagina)
     } catch (e) {
       errorReputacion.value = comoApiError(e)
     } finally {
@@ -106,9 +101,12 @@ export function usePerfil() {
     cargandoPerfil,
     errorPerfil,
     cargarPerfil,
-    historial,
-    cargandoHistorial,
-    errorHistorial,
+    historial: historial.items,
+    paginaHistorial: historial.pagina,
+    totalHistorial: historial.total,
+    cargandoHistorial: historial.cargando,
+    errorHistorial: historial.error,
+    irAPaginaHistorial: historial.cargar,
     filtroRol,
     cargarHistorial,
     reputacion,

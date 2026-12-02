@@ -1,4 +1,5 @@
 import { env } from '@/core/config/env'
+import { partesFecha } from '@/core/utils/formato'
 import type { ViajeResumen } from './tipos'
 
 /**
@@ -42,15 +43,8 @@ const diaEnZona = (d: Date) =>
 
 /** «sáb 29 nov» en la zona horaria de la app. */
 function diaCorto(d: Date) {
-  const partes = new Intl.DateTimeFormat('es-MX', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    timeZone: env.zonaHoraria,
-  }).formatToParts(d)
-  const parte = (t: Intl.DateTimeFormatPartTypes) =>
-    (partes.find((p) => p.type === t)?.value ?? '').replace('.', '')
-  return `${parte('weekday')} ${parte('day')} ${parte('month')}`
+  const p = partesFecha(d, { weekday: 'short', day: 'numeric', month: 'short' })
+  return `${p.weekday} ${p.day} ${p.month}`
 }
 
 /** Título del grupo de un día: «Hoy», «Mañana · sáb 29 nov», «Ayer» o «lun 1 dic». */

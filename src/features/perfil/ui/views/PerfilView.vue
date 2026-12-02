@@ -12,11 +12,12 @@ import {
   Star,
   Users,
 } from 'lucide-vue-next'
-import { fechaCorta, fechaHora, horaCorta, mxn } from '@/core/utils/formato'
+import { fechaCorta, fechaHora, horaCorta, iniciales, mxn } from '@/core/utils/formato'
 import { useAuthStore } from '@/features/auth/application/useAuthStore'
 import { useNotificacionesPush } from '@/features/notificaciones/application/useNotificacionesPush'
 import AlertMessage from '@/shared/components/AlertMessage.vue'
 import BaseButton from '@/shared/components/BaseButton.vue'
+import PaginadorLista from '@/shared/components/PaginadorLista.vue'
 import { mensajeDeError } from '@/shared/composables/useApiError'
 import { usePerfil } from '../../application/usePerfil'
 import type { FiltroRolHistorial, HistorialItem } from '../../domain/tipos'
@@ -41,8 +42,11 @@ const {
   errorPerfil,
   cargarPerfil,
   historial,
+  paginaHistorial,
+  totalHistorial,
   cargandoHistorial,
   errorHistorial,
+  irAPaginaHistorial,
   filtroRol,
   cargarHistorial,
   reputacion,
@@ -87,14 +91,6 @@ function cambiarPestana(p: Pestana) {
   }
 }
 
-const iniciales = computed(() => {
-  const partes = (perfil.value?.nombreCompleto ?? '').trim().split(/\s+/)
-  return partes
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() ?? '')
-    .join('')
-})
-
 /** HU-12, regla 1: el bloque de vehículo solo se muestra a conductores. */
 const esConductor = computed(() => perfil.value?.rol === 'Conductor')
 
@@ -128,6 +124,20 @@ function textoPasajeros(h: HistorialItem): string {
   const nombres = h.nombresPasajeros ?? []
   if (nombres.length > 0) return nombres.join(', ')
   return h.pasajeros ? `${h.pasajeros} pasajero${h.pasajeros === 1 ? '' : 's'}` : 'Sin pasajeros'
+}
+
+/** HU-26: al cambiar de página se vuelve al inicio de la sección, que tiene pestañas arriba. */
+const inicioSeccion = ref<HTMLElement>()
+const subir = () => inicioSeccion.value!.scrollIntoView({ block: 'start', behavior: 'smooth' })
+
+function cambiarPaginaHistorial(pagina: number) {
+  void irAPaginaHistorial(pagina)
+  subir()
+}
+
+function cambiarPaginaResenas(pagina: number) {
+  void cargarReputacion(pagina)
+  subir()
 }
 
 /** HU-17: al registrar su vehículo, el perfil y las credenciales ya muestran el rol de conductor. */
@@ -182,7 +192,7 @@ onMounted(() => {
                   class="w-14 h-14 md:w-20 md:h-20 rounded-2xl border-2 border-[#8AA9C4] shadow-sm bg-[#3E5C76] flex items-center justify-center text-lg md:text-2xl font-black"
                   aria-hidden="true"
                 >
-                  {{ iniciales }}
+                  {{ iniciales(perfil.nombreCompleto) }}
                 </div>
                 <div
                   v-if="perfil.correoVerificado"
@@ -264,7 +274,10 @@ onMounted(() => {
       </nav>
     </div>
 
-    <div class="flex-1 p-4 space-y-3 pb-8 md:px-8 md:py-8 md:max-w-[76rem] md:mx-auto md:w-full">
+    <div
+      ref="inicioSeccion"
+      class="flex-1 p-4 space-y-3 pb-8 md:px-8 md:py-8 md:max-w-[76rem] md:mx-auto md:w-full scroll-mt-2 md:scroll-mt-16"
+    >
       <AlertMessage v-if="errorPerfil" tipo="error">{{ mensajeDeError(errorPerfil) }}</AlertMessage>
       <p v-if="cargandoPerfil && !perfil" class="py-8 text-center text-xs text-[#4B5563]">
         Cargando tu perfil…
@@ -275,7 +288,7 @@ onMounted(() => {
         <div v-if="pestana === 'historial'" class="space-y-3">
           <div class="flex items-center justify-between gap-2">
             <h2 class="text-xs font-extrabold text-[#1D2D44] font-sans">
-              Registro Histórico de Viajes ({{ historial.length }})
+              Registro Histórico de Viajes ({{ totalHistorial }})
             </h2>
             <div class="flex gap-1" role="group" aria-label="Filtrar por rol">
               <button
@@ -299,7 +312,12 @@ onMounted(() => {
           <AlertMessage v-if="errorHistorial" tipo="error">
             {{ mensajeDeError(errorHistorial) }}
           </AlertMessage>
-          <p v-if="cargandoHistorial" class="py-6 text-center text-xs text-[#4B5563]">Cargando…</p>
+          <p
+            v-if="cargandoHistorial && historial.length === 0"
+            class="py-6 text-center text-xs text-[#4B5563]"
+          >
+            Cargando…
+          </p>
           <p
             v-else-if="!errorHistorial && historial.length === 0"
             class="py-6 text-center text-xs text-[#4B5563]"
@@ -307,10 +325,14 @@ onMounted(() => {
             {{ mensajeHistorialVacio }}
           </p>
 
-          <ul class="space-y-3 md:space-y-0 md:grid md:grid-cols-2 md:gap-4">
+          <ul
+            class="space-y-3 md:space-y-0 md:grid md:grid-cols-2 md:gap-4 transition-opacity"
+            :class="{ 'opacity-50': cargandoHistorial }"
+            :aria-busy="cargandoHistorial"
+          >
             <li
               v-for="h in historial"
-              :key="h.viajeId"
+              :key="`${h.viajeId}-${h.rolEnViaje}`"
               class="p-3.5 rounded-2xl bg-white border border-[#C9DCE8] shadow-xs space-y-2.5"
               :class="{ 'opacity-75': esCancelado(h) }"
             >
@@ -403,6 +425,14 @@ onMounted(() => {
               </div>
             </li>
           </ul>
+
+          <PaginadorLista
+            :pagina="paginaHistorial"
+            :total="totalHistorial"
+            :cargando="cargandoHistorial"
+            elementos="viajes"
+            @cambiar="cambiarPaginaHistorial"
+          />
         </div>
 
         <!-- Calificación Mutua -->
@@ -458,7 +488,11 @@ onMounted(() => {
             >
               Aún no tienes reseñas.
             </p>
-            <ul class="space-y-3 md:space-y-0 md:grid md:grid-cols-2 md:gap-4">
+            <ul
+              class="space-y-3 md:space-y-0 md:grid md:grid-cols-2 md:gap-4 transition-opacity"
+              :class="{ 'opacity-50': cargandoReputacion }"
+              :aria-busy="cargandoReputacion"
+            >
               <li
                 v-for="r in reputacion.resenas.items"
                 :key="r.id"
@@ -496,6 +530,14 @@ onMounted(() => {
                 </div>
               </li>
             </ul>
+
+            <PaginadorLista
+              :pagina="reputacion.resenas.pagina"
+              :total="reputacion.resenas.total"
+              :cargando="cargandoReputacion"
+              elementos="reseñas"
+              @cambiar="cambiarPaginaResenas"
+            />
           </template>
         </div>
 

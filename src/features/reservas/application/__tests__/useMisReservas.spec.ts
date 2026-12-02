@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 import { ApiError } from '@/core/http/apiError'
 import type { PagedResult } from '@/features/viajes/domain/tipos'
 import { reservasApi } from '../../api/reservasApi'
@@ -118,5 +119,51 @@ describe('useMisReservas (HU-15: consultar reservas sin conexión)', () => {
 
     expect(sinConexion.value).toBe(false)
     expect(error.value?.code).toBe('ERROR_SERVIDOR')
+  })
+
+  describe('HU-26: por páginas', () => {
+    const reservas = (desde: number, hasta: number) =>
+      Array.from({ length: hasta - desde + 1 }, (_, i) => reserva(String(desde + i)))
+
+    it('al abrir la primera página guarda también las demás para verlas sin conexión', async () => {
+      misReservas
+        .mockResolvedValueOnce({ ...pagina(reservas(1, 6)), total: 8 })
+        .mockResolvedValueOnce(pagina(reservas(1, 8)))
+      const enLinea = useMisReservas()
+      await enLinea.cargar()
+      await flushPromises()
+      expect(misReservas).toHaveBeenLastCalledWith(undefined, 1, 50)
+
+      misReservas.mockRejectedValue(new ApiError(0, 'SIN_CONEXION', 'No hay conexión.'))
+      const { reservas: vistas, pagina: actual, total, sinConexion, cargar } = useMisReservas()
+      await cargar(2)
+
+      expect(sinConexion.value).toBe(true)
+      expect(vistas.value.map((r) => r.id)).toEqual(['7', '8'])
+      expect(actual.value).toBe(2)
+      expect(total.value).toBe(8)
+    })
+
+    it('si no se pudieron guardar las demás, queda guardada la primera página', async () => {
+      misReservas
+        .mockResolvedValueOnce({ ...pagina(reservas(1, 6)), total: 8 })
+        .mockRejectedValueOnce(new ApiError(500, 'ERROR_SERVIDOR', 'Falló.'))
+      await useMisReservas().cargar()
+      await flushPromises()
+
+      const guardadas = JSON.parse(localStorage.getItem('karider.misReservas')!) as Reserva[]
+      expect(guardadas).toHaveLength(6)
+    })
+
+    it('ver otra página no cambia lo guardado para usar sin conexión', async () => {
+      misReservas.mockResolvedValue({ ...pagina(reservas(7, 8)), pagina: 2, total: 8 })
+      const { pagina: actual, cargar } = useMisReservas()
+
+      await cargar(2)
+
+      expect(actual.value).toBe(2)
+      expect(misReservas).toHaveBeenCalledTimes(1)
+      expect(localStorage.getItem('karider.misReservas')).toBeNull()
+    })
   })
 })
