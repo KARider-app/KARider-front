@@ -56,6 +56,28 @@ describe('PerfilView (P13-P15)', () => {
     expect(texto).toContain('Aporte de combustible liquidado')
   })
 
+  it('con foto de perfil, muestra la imagen en vez de las iniciales', async () => {
+    instalarApiFalsa(
+      base([['/perfil', { ...perfil('Conductor'), fotoUrl: 'https://cdn.example.com/foto.jpg' }]]),
+    )
+    const { wrapper } = await abrir()
+    const img = wrapper.find('header img')
+    expect(img.exists()).toBe(true)
+    expect(img.attributes('src')).toBe('https://cdn.example.com/foto.jpg')
+  })
+
+  it('con el correo sin verificar, no muestra la insignia UTTT Verificado', async () => {
+    instalarApiFalsa(base([['/perfil', { ...perfil('Conductor'), correoVerificado: false }]]))
+    const { wrapper } = await abrir()
+    expect(wrapper.get('header').text()).not.toContain('UTTT Verificado')
+  })
+
+  it('sin nombre completo, no revienta al calcular las iniciales', async () => {
+    instalarApiFalsa(base([['/perfil', { ...perfil('Conductor'), nombreCompleto: '' }]]))
+    const { wrapper } = await abrir()
+    expect(wrapper.find('header').exists()).toBe(true)
+  })
+
   it('HU-17: un conductor en modo pasajero ve «Pasajero» en la cabecera, no «Conductor»', async () => {
     instalarApiFalsa(base())
     const { wrapper } = await montar(PerfilView, {
@@ -167,6 +189,27 @@ describe('PerfilView (P13-P15)', () => {
     expect(tarjetas[3]!.text()).toContain('Con: Sin pasajeros')
   })
 
+  it('HU-10: un conductor con varios pasajeros y sin nombres los cuenta en plural', async () => {
+    instalarApiFalsa(
+      base([
+        [
+          '/perfil/historial',
+          pagina([{ ...historial[1], viajeId: 'x5', nombresPasajeros: undefined, pasajeros: 3 }]),
+        ],
+      ]),
+    )
+    const { wrapper } = await abrir()
+    expect(wrapper.get('li').text()).toContain('Con: 3 pasajeros')
+  })
+
+  it('HU-10: un viaje como pasajero sin compañero asignado no muestra el bloque "Con:"', async () => {
+    instalarApiFalsa(
+      base([['/perfil/historial', pagina([{ ...historial[0], viajeId: 'x6', companero: null }])]]),
+    )
+    const { wrapper } = await abrir()
+    expect(wrapper.get('li').text()).not.toContain('Con:')
+  })
+
   it('HU-10 criterio 4: el conductor puede evaluar a cada pasajero pendiente', async () => {
     const dos = [
       { ...pendientes[0], viajeId: 'h2', evaluadoId: 'p1', evaluadoNombre: 'Marco Morales S.' },
@@ -189,6 +232,23 @@ describe('PerfilView (P13-P15)', () => {
     expect(texto).toContain('Basado en 24 evaluaciones mutuas verificadas')
     expect(texto).toContain('Puntual × 12')
     expect(texto).toContain('"Muy puntual."')
+  })
+
+  it('una reseña sin comentario no muestra la cita en comillas', async () => {
+    instalarApiFalsa(
+      base([
+        [
+          '/perfil/calificaciones',
+          {
+            ...reputacion,
+            resenas: pagina([{ ...reputacion.resenas.items[0], comentario: null, etiquetas: [] }]),
+          },
+        ],
+      ]),
+    )
+    const { wrapper } = await abrir()
+    await pestana(wrapper, 'Calificación Mutua')
+    expect(wrapper.text()).not.toContain('"')
   })
 
   it('avisa cuando aún no hay reseñas', async () => {
@@ -239,6 +299,40 @@ describe('PerfilView (P13-P15)', () => {
     await flushPromises()
 
     expect(obtenerPerfil).toHaveBeenCalledTimes(2)
+  })
+
+  it('HU-17: si ya estaba en «Credenciales UTTT», vuelve a cargarlas tras registrar su vehículo', async () => {
+    const obtenerCredenciales = vi.fn<() => ReturnType<typeof credenciales>>(() => credenciales())
+    instalarApiFalsa([
+      ['/perfil', () => perfil('Pasajero')],
+      ['/perfil/historial', pagina(historial)],
+      ['/perfil/calificaciones', reputacion],
+      ['/calificaciones/pendientes', pendientes],
+      ['/perfil/credenciales', obtenerCredenciales],
+      ['/vehiculos', vehiculo],
+    ])
+    const { wrapper } = await montar(PerfilView, {
+      ruta: '/perfil',
+      nombre: 'perfil',
+      rol: 'Pasajero',
+    })
+    await pestana(wrapper, 'Credenciales UTTT')
+    expect(obtenerCredenciales).toHaveBeenCalledTimes(1)
+
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Quiero ser conductor')!
+      .trigger('click')
+    const inputs = wrapper.findAll('input')
+    await inputs[0]!.setValue('Nissan Versa')
+    await inputs[1]!.setValue('HNX421BCD')
+    await inputs[2]!.setValue('Gris')
+    await inputs[3]!.setValue('2020')
+    await wrapper.get('select').setValue('3')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(obtenerCredenciales).toHaveBeenCalledTimes(2)
   })
 
   describe('HU-12 · Credenciales UTTT', () => {

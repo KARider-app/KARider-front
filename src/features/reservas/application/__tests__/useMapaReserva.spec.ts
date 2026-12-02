@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent } from 'vue'
+import { flushPromises, mount } from '@vue/test-utils'
 import { ApiError } from '@/core/http/apiError'
 import { reservasApi } from '../../api/reservasApi'
 import { viajesApi } from '@/features/viajes/api/viajesApi'
@@ -66,6 +68,13 @@ describe('useMapaReserva (HU-15: datos de la reserva sin conexión)', () => {
   afterEach(() => {
     vi.restoreAllMocks()
     vi.useRealTimers()
+  })
+
+  it('antes de cargar la reserva, la distancia y los minutos estimados son nulos', () => {
+    const { distancia, minutos } = useMapaReserva()
+
+    expect(distancia.value).toBeNull()
+    expect(minutos.value).toBeNull()
   })
 
   it('guarda la reserva en caché al cargarla con éxito', async () => {
@@ -198,6 +207,36 @@ describe('useMapaReserva (HU-15: datos de la reserva sin conexión)', () => {
       Object.defineProperty(document, 'hidden', { value: false, configurable: true })
       await vi.advanceTimersByTimeAsync(12_000)
       expect(ubicacionApi).toHaveBeenCalledTimes(2)
+    })
+
+    it('al desmontar antes de que la ubicación responda, no programa un siguiente intento', async () => {
+      vi.useFakeTimers()
+      Object.defineProperty(document, 'hidden', { value: false, configurable: true })
+      obtener.mockResolvedValue(reserva('Programado'))
+      ruta.mockRejectedValue(new Error('sin ruta'))
+      llegada.mockRejectedValue(new Error('sin llegada'))
+      let responder: (u: UbicacionConductor) => void = () => {}
+      ubicacionApi.mockImplementationOnce(() => new Promise((r) => (responder = r)))
+
+      let composable!: ReturnType<typeof useMapaReserva>
+      const Anfitrion = defineComponent({
+        setup() {
+          composable = useMapaReserva()
+          return () => null
+        },
+      })
+      const wrapper = mount(Anfitrion)
+      const cargando = composable.cargar('r1')
+      await flushPromises()
+      expect(ubicacionApi).toHaveBeenCalledTimes(1)
+
+      wrapper.unmount()
+      responder({ latitud: 20.05, longitud: -99.3 } as never)
+      await cargando
+
+      ubicacionApi.mockResolvedValue({ latitud: 20.06, longitud: -99.31 } as never)
+      await vi.advanceTimersByTimeAsync(24_000)
+      expect(ubicacionApi).toHaveBeenCalledTimes(1)
     })
   })
 })

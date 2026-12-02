@@ -96,4 +96,69 @@ describe('apiClient: renovación automática (HU-03)', () => {
     expect(session.getRefreshToken()).toBeNull()
     window.removeEventListener('karider:sesion-expirada', expirada)
   })
+
+  it('sin access token, no manda el encabezado de Authorization', async () => {
+    session.cerrar()
+    let headerVisto: unknown
+    apiClient.defaults.adapter = vi.fn<
+      (config: InternalAxiosRequestConfig) => Promise<AxiosResponse>
+    >(async (config) => {
+      headerVisto = config.headers.Authorization
+      return { data: {}, status: 200, statusText: 'OK', headers: {}, config }
+    })
+
+    await apiClient.get('/catalogos')
+
+    expect(headerVisto).toBeUndefined()
+  })
+
+  it('si no hay conexión al refrescar, conserva el refresh token para reintentar', async () => {
+    vi.spyOn(axios, 'post').mockRejectedValue(new AxiosError('Network Error', 'ERR_NETWORK'))
+    apiClient.defaults.adapter = adaptadorSimulado('nuevo')
+
+    await apiClient.get('/vehiculos').catch(() => {})
+
+    expect(session.getRefreshToken()).toBe('refresh-1')
+  })
+
+  it('ante 401 AUTH_TOKEN_REQUERIDO con refresh token disponible, también refresca y reintenta', async () => {
+    const refresh = vi.spyOn(axios, 'post').mockResolvedValue({
+      data: { accessToken: 'nuevo', refreshToken: 'refresh-2' },
+    })
+    const adaptador = vi.fn<
+      (config: InternalAxiosRequestConfig) => Promise<AxiosResponse>
+    >(async (config) => {
+      if (config.headers.Authorization === 'Bearer nuevo') {
+        return { data: { ok: true }, status: 200, statusText: 'OK', headers: {}, config }
+      }
+      const response = {
+        data: { status: 401, code: 'AUTH_TOKEN_REQUERIDO' },
+        status: 401,
+        statusText: 'Unauthorized',
+        headers: new AxiosHeaders(),
+        config,
+      }
+      throw new AxiosError('401', 'ERR_BAD_REQUEST', config, null, response)
+    })
+    apiClient.defaults.adapter = adaptador
+
+    const respuesta = await apiClient.get('/catalogos')
+
+    expect(refresh).toHaveBeenCalledOnce()
+    expect(respuesta.data).toEqual({ ok: true })
+  })
+
+  it('si tras refrescar sigue dando 401, no reintenta una segunda vez', async () => {
+    vi.spyOn(axios, 'post').mockResolvedValue({
+      data: { accessToken: 'nuevo', refreshToken: 'refresh-2' },
+    })
+    // Responde 401 AUTH_TOKEN_EXPIRADO siempre, incluso con el token "nuevo".
+    const adaptador = adaptadorSimulado('un-token-que-nunca-llega')
+    apiClient.defaults.adapter = adaptador
+
+    const error = await apiClient.get('/vehiculos').catch((e: unknown) => e)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect(adaptador).toHaveBeenCalledTimes(2) // el intento original + un solo reintento
+  })
 })
